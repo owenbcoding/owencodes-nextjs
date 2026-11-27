@@ -16,7 +16,10 @@ with the same slug updates the local item, while new Sanity documents are added 
 Publish blog and archive documents in Studio to make them public; drafts stay hidden. Content
 pages refresh at least once per minute so new published content appears without a code deployment.
 Contact form messages continue to go directly to `CONTACT_MAIL_TO` through Resend; contact
-submissions are not stored in Sanity.
+submissions are not stored in Sanity. The sender (`CONTACT_FROM_EMAIL`, or `MAIL_FROM_ADDRESS`
+plus `MAIL_FROM_NAME`) must use a domain verified in Resend. Without one the route falls back to
+`onboarding@resend.dev`, which only delivers to the address on the Resend account, so mail to any
+other `CONTACT_MAIL_TO` is rejected with a 403 until a verified-domain sender is configured.
 
 Newsletter unsubscribe links use `NEWSLETTER_UNSUBSCRIBE_SECRET` to sign confirmation tokens.
 For compatibility with existing deployments, `NEWSLETTER_SEND_TOKEN` is still accepted as a
