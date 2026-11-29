@@ -76,7 +76,7 @@ The homepage and navigation download buttons use a direct-download URL defined i
 on Google Drive; set its general access to **Anyone with the link** (Viewer).
 
 ```text
-https://drive.google.com/uc?export=download&id=1fGFrOXXg3EnGMA5QuJpQWmkQkF3W1p6I
+https://drive.google.com/uc?export=download&id=1cVWIHKzP4uiEb6WSi5oJhkw8ZqV9mV_M
 ```
 
 To use a different CV, replace the URL in `src/lib/cv.ts` with a direct-download URL using the
