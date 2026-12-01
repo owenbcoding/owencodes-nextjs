@@ -1,2 +1,2 @@
 export const CV_DOWNLOAD_URL =
-  "https://drive.google.com/uc?export=download&id=1cVWIHKzP4uiEb6WSi5oJhkw8ZqV9mV_M";
+  "https://drive.google.com/file/d/11N7RpTTC7oegsrB3nLYQ9fBwf4za14lb/view?usp=drive_link";
