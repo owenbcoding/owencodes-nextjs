@@ -57,3 +57,4 @@ freebuff-chat-*.md
 /data/newsletter-subscribers.json
 /env-fix-up.md
 /.env.example
+NEWSLETTER-STEPS.md
