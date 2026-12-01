@@ -1,7 +1,7 @@
 import { Footer } from "@/components/Footer";
 import { MainNavigation } from "@/components/MainNavigation";
-import { ParticlesBackground } from "@/components/ParticlesBackground";
 import { ProjectsSection } from "@/components/ProjectsSection";
+import { WaveBackground } from "@/components/WaveBackground";
 import type { Project, ProjectCategory } from "@/lib/projects";
 
 const SECTIONS: {
@@ -56,7 +56,7 @@ export function ProjectsPageContent({ projects }: { projects: Project[] }) {
       <div className="site-bg-side pointer-events-none absolute inset-0 z-0" />
       <div className="site-bg-bottom pointer-events-none absolute inset-0 z-0" />
 
-      <ParticlesBackground />
+      <WaveBackground />
 
       <MainNavigation />
 
