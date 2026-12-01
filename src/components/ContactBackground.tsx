@@ -7,9 +7,11 @@ import type { ISourceOptions } from "@tsparticles/engine";
 import { useTheme } from "@/lib/useTheme";
 
 const DARK_SQUARE_COLORS = ["#2dd4bf", "#14b8a6", "#5eead4", "#0d9488"];
-// Deeper teals so the squares stay visible against the light background
+// Deeper teals so the particles stay visible against the light background
 // instead of blending into the cream/mint gradient.
 const LIGHT_SQUARE_COLORS = ["#0f766e", "#115e59", "#0d9488", "#134e4a"];
+const DARK_LINK_COLOR = "#2dd4bf";
+const LIGHT_LINK_COLOR = "#0f766e";
 
 export function ContactBackground() {
   const [ready, setReady] = useState(false);
@@ -22,6 +24,7 @@ export function ContactBackground() {
   }, []);
 
   const squareColors = theme === "light" ? LIGHT_SQUARE_COLORS : DARK_SQUARE_COLORS;
+  const linkColor = theme === "light" ? LIGHT_LINK_COLOR : DARK_LINK_COLOR;
 
   const options: ISourceOptions = {
     fullScreen: { enable: false },
@@ -29,46 +32,54 @@ export function ContactBackground() {
     fpsLimit: 60,
     detectRetina: true,
     particles: {
+      // Mirrors the default particles.js demo configuration: a drifting web of
+      // small circles that link to each other and to the cursor on hover.
       number: {
-        value: 28,
+        value: 80,
         density: { enable: true, width: 1920, height: 1080 },
       },
-      shape: { type: "square" },
+      shape: { type: "circle" },
       color: {
         value: squareColors,
       },
       opacity: {
-        value: { min: 0.2, max: 0.55 },
-        animation: {
-          enable: true,
-          speed: 0.3,
-          sync: false,
-          startValue: "random",
-        },
+        value: 0.5,
       },
       size: {
-        value: { min: 2, max: 6 },
+        value: { min: 1, max: 5 },
+      },
+      links: {
+        enable: true,
+        distance: 150,
+        color: linkColor,
+        opacity: 0.4,
+        width: 1,
       },
       move: {
         enable: true,
-        speed: { min: 0.15, max: 0.6 },
+        speed: 1,
         direction: "none",
-        random: true,
+        random: false,
         straight: false,
         outModes: { default: "out" },
       },
-      rotate: {
-        value: { min: 0, max: 90 },
-        direction: "random",
-        animation: { enable: true, speed: 1, sync: false },
-      },
     },
     interactivity: {
+      // The page listens on the window because the background layer is
+      // pointer-events-none and sits behind the contact form.
+      detectsOn: "window",
       events: {
-        onHover: { enable: true, mode: "bubble" },
+        onHover: { enable: true, mode: "grab" },
+        onClick: { enable: true, mode: "push" },
       },
       modes: {
-        bubble: { distance: 100, duration: 2, opacity: 0.8, size: 8 },
+        grab: {
+          distance: 140,
+          links: { opacity: 1 },
+        },
+        push: {
+          quantity: 4,
+        },
       },
     },
   };
