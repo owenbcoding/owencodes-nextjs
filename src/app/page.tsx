@@ -150,6 +150,19 @@ export default function Home() {
                   </span>
                 </a>
                 */}
+                <a
+                  href="https://buymeacoffee.com/y6nrvkq"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Buy me a coffee"
+                  className="blog-card group relative mb-5 inline-flex rounded-full p-[1.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70"
+                >
+                  <span aria-hidden="true" className="blog-card-rgb-border" />
+                  <span className="blog-card-content theme-title-font relative inline-flex items-center gap-2 rounded-full px-5 py-3 text-white transition-colors duration-300 group-hover:text-teal-300">
+                    <span aria-hidden="true">☕</span>
+                    <span>Buy me a coffee</span>
+                  </span>
+                </a>
                 <ul className="theme-body mb-5 flex w-full flex-col gap-2 text-lg leading-relaxed md:text-xl">
                   <li>💻 Self-Taught Programmer</li>
                   <li>🛠️ Building things that matter</li>
@@ -157,19 +170,6 @@ export default function Home() {
                   <li>👨‍💻 Full Stack Dev</li>
                 </ul>
                 <div className="mb-6 flex flex-col items-start gap-3">
-                  <a
-                    href="https://buymeacoffee.com/y6nrvkq"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Buy me a coffee"
-                    className="blog-card group relative inline-flex rounded-full p-[1.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70"
-                  >
-                    <span aria-hidden="true" className="blog-card-rgb-border" />
-                    <span className="blog-card-content theme-title-font relative inline-flex items-center gap-2 rounded-full px-5 py-3 text-white transition-colors duration-300 group-hover:text-teal-300">
-                      <span aria-hidden="true">☕</span>
-                      <span>Buy me a coffee</span>
-                    </span>
-                  </a>
                   <a
                     href={CV_DOWNLOAD_URL}
                     target="_blank"
