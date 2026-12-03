@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const CALENDLY_URL = "https://calendly.com/owencodes/30min";
 
@@ -11,13 +11,18 @@ type Status =
   | { kind: "error"; message: string };
 
 export function ContactForm() {
-  const formLoadedAt = useRef(Date.now());
+  const formLoadedAt = useRef(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [companyWebsite, setCompanyWebsite] = useState("");
   const [hasBooked, setHasBooked] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+
+  // Stamped after mount so no impure call happens during render.
+  useEffect(() => {
+    formLoadedAt.current = Date.now();
+  }, []);
 
   const canSend =
     name.trim().length > 0 &&
@@ -44,7 +49,7 @@ export function ContactForm() {
           email,
           message,
           companyWebsite,
-          formLoadedAt: formLoadedAt.current,
+          formLoadedAt: formLoadedAt.current || Date.now(),
         }),
       });
 
