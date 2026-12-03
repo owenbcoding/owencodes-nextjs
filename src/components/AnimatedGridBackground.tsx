@@ -21,15 +21,6 @@ type GridSize = { width: number; height: number; cell: number };
 
 type Marker = { left: number; top: number; delay: number; duration: number };
 
-type ClusterSquare = { delay: number; drift: boolean };
-
-type Cluster = {
-  left: number;
-  top: number;
-  duration: number;
-  squares: ClusterSquare[];
-};
-
 type BuildKind = (typeof BUILD_KINDS)[number];
 
 type BuildSite = {
@@ -46,7 +37,6 @@ type GridScene = {
   columns: number;
   rows: number;
   pulses: Marker[];
-  clusters: Cluster[];
   /** Tiny blueprints being built inside a 2x2 block of cells each. */
   buildings: BuildSite[];
   /** Dots riding the line that sweeps down the page, one per column. */
@@ -75,8 +65,8 @@ function seededRandom(seed: number): () => number {
 
 /**
  * Spreads a handful of animated details over the grid: intersection pulses in
- * one vertical strip each so they never bunch in a corner, a few square
- * clusters, and the dots the scan sweeps light up in sequence.
+ * one vertical strip each so they never bunch in a corner, a few construction
+ * sites, and the dots the scan sweeps light up in sequence.
  */
 function buildScene({ width, height, cell }: GridSize): GridScene {
   const random = seededRandom(0x9e3d1c);
@@ -84,7 +74,6 @@ function buildScene({ width, height, cell }: GridSize): GridScene {
   const rows = Math.max(2, Math.floor(height / cell));
   const dense = cell >= CELL_DESKTOP;
   const pulseCount = dense ? 12 : cell >= CELL_TABLET ? 8 : 5;
-  const clusterCount = dense ? 4 : cell >= CELL_TABLET ? 3 : 2;
 
   const pulses: Marker[] = [];
   for (let index = 0; index < pulseCount; index++) {
@@ -103,23 +92,6 @@ function buildScene({ width, height, cell }: GridSize): GridScene {
       // the page never starts out with everything firing at once.
       delay: -Math.round(random() * 8000),
       duration: 6000 + Math.round(random() * 3000),
-    });
-  }
-
-  const clusters: Cluster[] = [];
-  for (let index = 0; index < clusterCount; index++) {
-    const column = 2 + Math.floor(random() * Math.max(columns - 4, 1));
-    const row = 2 + Math.floor(random() * Math.max(rows - 4, 1));
-
-    clusters.push({
-      left: column * cell,
-      top: row * cell,
-      duration: 18000 + Math.round(random() * 5000),
-      squares: Array.from({ length: 4 }, (_, square) => ({
-        delay: square * 160,
-        // One square in every cluster slides along a grid line.
-        drift: square === 3 && random() > 0.4,
-      })),
     });
   }
 
@@ -165,7 +137,6 @@ function buildScene({ width, height, cell }: GridSize): GridScene {
     columns,
     rows,
     pulses,
-    clusters,
     buildings,
     downSweep,
     rightSweep,
@@ -331,8 +302,8 @@ function sweepStyle(marker: Marker): CSSProperties {
 /**
  * Fixed, decorative engineering grid for the Projects page: thin blueprint
  * lines, a slow scan that crosses the page, ambient intersection pulses and
- * occasional square clusters. It ignores pointer input entirely, so the
- * showcase keeps its own scroll and the footer stays reachable.
+ * tiny blueprints under construction. It ignores pointer input entirely, so
+ * the showcase keeps its own scroll and the footer stays reachable.
  */
 export function AnimatedGridBackground() {
   const [grid, setGrid] = useState<GridSize | null>(null);
@@ -379,8 +350,6 @@ export function AnimatedGridBackground() {
 
   const scene = useMemo(() => (grid ? buildScene(grid) : null), [grid]);
   const cell = grid?.cell ?? CELL_DESKTOP;
-  const clusterSquare = Math.round(cell * 0.26);
-  const clusterGap = Math.round(cell * 0.08);
   const buildSize = cell * 2;
 
   return (
@@ -429,34 +398,6 @@ export function AnimatedGridBackground() {
                 animationDuration: `${pulse.duration}ms`,
               }}
             />
-          ))}
-
-          {scene.clusters.map((cluster) => (
-            <div
-              key={`cluster-${cluster.left}-${cluster.top}`}
-              className="animated-grid-cluster"
-              style={
-                {
-                  left: cluster.left,
-                  top: cluster.top,
-                  "--cluster-square": `${clusterSquare}px`,
-                  "--cluster-gap": `${clusterGap}px`,
-                } as CSSProperties
-              }
-            >
-              {cluster.squares.map((square, index) => (
-                <span
-                  key={`cluster-${cluster.left}-${cluster.top}-${index}`}
-                  className={`animated-grid-cluster-cell${
-                    square.drift ? " animated-grid-cluster-cell-drift" : ""
-                  }`}
-                  style={{
-                    animationDelay: `${square.delay}ms`,
-                    animationDuration: `${cluster.duration}ms`,
-                  }}
-                />
-              ))}
-            </div>
           ))}
 
           {scene.buildings.map((site) => (
