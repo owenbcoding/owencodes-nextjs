@@ -249,10 +249,25 @@ export function SkillsPageContent() {
                 ideas into live applications.
               </span>
             </h1>
-            <p className="theme-subheading mt-6 max-w-2xl text-base leading-relaxed sm:text-lg">
-              A hands-on mix of full-stack development, e-commerce, and AI —
-              grounded in the websites and products I build.
-            </p>
+            <div className="mt-6 max-w-2xl space-y-4 lg:max-w-xl xl:max-w-2xl">
+              <p className="theme-subheading text-base leading-relaxed sm:text-lg">
+                I&apos;m a full-stack software engineer passionate about
+                building applications from scratch that solve real-world
+                problems.
+              </p>
+              <p className="theme-muted-soft text-base leading-relaxed sm:text-lg">
+                I combine modern web technologies with AI-driven features to
+                create smarter, more intuitive, and impactful digital
+                experiences. I&apos;m also the founder of Leadscout and
+                Cipherpulse.{" "}
+                <Link
+                  href="/contact"
+                  className="theme-accent-text font-semibold underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-400"
+                >
+                  Feel free to reach out!
+                </Link>
+              </p>
+            </div>
             <div className="mt-8 flex flex-wrap gap-2">
               {["FULL-STACK", "AI & AUTOMATION", "E-COMMERCE"].map((focus) => (
                 <span
@@ -362,7 +377,7 @@ export function SkillsPageContent() {
               return (
                 <article
                   key={skill.name}
-                  className={`blog-card group relative min-w-0 rounded-2xl p-[1.5px] page-fade-in page-fade-in-delay-${Math.min(
+                  className={`blog-card skills-card group relative min-w-0 rounded-2xl p-[1.5px] page-fade-in page-fade-in-delay-${Math.min(
                     (index % 4) + 1,
                     3,
                   )}`}
