@@ -67,7 +67,7 @@ const localProjects: Project[] = [
   {
     slug: "tracton-biodiversity-group",
     title: "Tracton Community",
-    description: "A community made website for a local wildlife community",
+    description: "A community made website for a local community",
     category: "software",
     image: "/images/tractontbg.png",
     stacks: ["Next.js", "TailwindCSS", "TypeScript", "Sanity"],
@@ -77,7 +77,7 @@ const localProjects: Project[] = [
   },
   {
     slug: "leadscout",
-    title: "Leadscout App",
+    title: "LeadScout SaaS",
     description: "A freelancing program to help find clients nearby online.",
     category: "software",
     categoryLabel: "SaaS",
@@ -103,14 +103,15 @@ function normalizeCategory(value?: string): ProjectCategory {
 }
 
 /**
- * Order the projects page opens with: Leadscout, then the Shopify store, then
- * Tracton Community. These three stay in this order; any project that is not
- * listed here (a newer build or a fresh Sanity entry) is shown ahead of them.
+ * Order the projects page opens with: the Shopify store, then Tracton
+ * Community, then Leadscout. These three stay in this order; any project that
+ * is not listed here (a newer build or a fresh Sanity entry) is shown ahead of
+ * them.
  */
 const PINNED_PROJECT_SLUGS = [
-  "leadscout",
   "shopify-store-redesign",
   "tracton-biodiversity-group",
+  "leadscout",
 ];
 
 function byNewest(a: Project, b: Project): number {
@@ -130,8 +131,8 @@ function byProjectsPageOrder(a: Project, b: Project): number {
   const aPin = PINNED_PROJECT_SLUGS.indexOf(a.slug);
   const bPin = PINNED_PROJECT_SLUGS.indexOf(b.slug);
 
-  // Unpinned projects come first, so a new project always appears before
-  // Leadscout rather than being slotted in after the pinned row.
+  // Unpinned projects come first, so a new project always appears before the
+  // pinned row rather than being slotted in after it.
   if (aPin === -1 && bPin === -1) return byNewest(a, b);
   if (aPin === -1) return -1;
   if (bPin === -1) return 1;
@@ -156,7 +157,7 @@ export async function getAllProjects(): Promise<Project[]> {
       normalized.title = "Tracton Community";
     }
     if (project.slug === "leadscout") {
-      normalized.title = "Leadscout App";
+      normalized.title = "LeadScout SaaS";
       normalized.categoryLabel = "SaaS";
     }
     projectsBySlug.set(project.slug, normalized);
