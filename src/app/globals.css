@@ -742,3 +742,571 @@ body {
   height: 100%;
 }
 
+/* ---------------------------------------------------------------------------
+   Projects page: animated engineering grid.
+   Thin blueprint lines with a slow scan crossing the page, ambient pulses at
+   selected intersections and occasional square clusters. Decorative only: the
+   layer is pointer-events-none and sits behind every piece of content.
+--------------------------------------------------------------------------- */
+.animated-grid {
+  --grid-cell: 60px;
+  --grid-build-stroke: rgb(94 234 212 / 24%);
+  --grid-build-fill: rgb(45 212 191 / 9%);
+  --grid-line: rgb(148 163 184 / 6%);
+  --grid-accent: rgb(94 234 212 / 70%);
+  --grid-accent-soft: rgb(45 212 191 / 18%);
+  --grid-haze: rgb(45 212 191 / 5%);
+  --grid-square-border: rgb(94 234 212 / 88%);
+  --grid-square-fill: rgb(45 212 191 / 26%);
+  --grid-meta: rgb(94 234 212 / 22%);
+  background: #000000;
+}
+
+.animated-grid-lines {
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--grid-line) 0 1px,
+      transparent 1px var(--grid-cell)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      var(--grid-line) 0 1px,
+      transparent 1px var(--grid-cell)
+    );
+}
+
+/* Restrained patches of depth, so the grid is not one flat plane. */
+.animated-grid-haze {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--grid-haze), transparent 68%);
+  animation: animated-grid-haze 7s ease-in-out infinite alternate;
+  will-change: opacity;
+}
+
+.animated-grid-haze-a {
+  top: -14%;
+  left: 4%;
+  width: 44vw;
+  height: 44vw;
+  max-width: 620px;
+  max-height: 620px;
+}
+
+.animated-grid-haze-b {
+  right: 2%;
+  bottom: -20%;
+  width: 38vw;
+  height: 38vw;
+  max-width: 560px;
+  max-height: 560px;
+  animation-delay: 2.4s;
+}
+
+@keyframes animated-grid-haze {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
+
+/* A scan is a full-size track translated across the grid; its line sits on the
+   track's leading edge, so the sweep is a compositor transform, not layout. */
+.animated-grid-scan {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.animated-grid-scan-down {
+  animation: animated-grid-scan-down 8s linear infinite;
+}
+
+.animated-grid-scan-right {
+  animation: animated-grid-scan-right 11s linear 3.5s infinite;
+}
+
+.animated-grid-scan-line {
+  position: absolute;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--grid-accent-soft) 22%,
+    var(--grid-accent) 50%,
+    var(--grid-accent-soft) 78%,
+    transparent
+  );
+}
+
+.animated-grid-scan-line-across {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  box-shadow: 0 0 14px rgb(45 212 191 / 10%);
+}
+
+.animated-grid-scan-line-down {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--grid-accent-soft) 22%,
+    var(--grid-accent) 50%,
+    var(--grid-accent-soft) 78%,
+    transparent
+  );
+  box-shadow: 0 0 14px rgb(45 212 191 / 10%);
+}
+
+@keyframes animated-grid-scan-down {
+  from {
+    transform: translate3d(0, -100%, 0);
+  }
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes animated-grid-scan-right {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* Intersections along the scanning line light up one after another. */
+.animated-grid-scan-dot {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: rgb(94 234 212 / 85%);
+  box-shadow: 0 0 6px rgb(45 212 191 / 45%);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation-name: animated-grid-scan-dot;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes animated-grid-scan-dot {
+  0% {
+    opacity: 0;
+  }
+  2% {
+    opacity: 0.8;
+  }
+  9% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animated-grid-pulse {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    var(--grid-accent) 0%,
+    var(--grid-accent-soft) 46%,
+    transparent 72%
+  );
+  box-shadow: 0 0 10px rgb(45 212 191 / 22%);
+  transform: translate(-50%, -50%) scale(0.5);
+  animation-name: animated-grid-pulse;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes animated-grid-pulse {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  10% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  24% {
+    opacity: 0.35;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+  34% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+}
+
+/* A few small squares gather in neighbouring cells, then break apart. */
+.animated-grid-cluster {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(2, var(--cluster-square, 8px));
+  gap: var(--cluster-gap, 4px);
+  transform: translate(-50%, -50%);
+}
+
+.animated-grid-cluster-cell {
+  width: var(--cluster-square, 8px);
+  height: var(--cluster-square, 8px);
+  border: 1px solid var(--grid-square-border);
+  background: var(--grid-square-fill);
+  opacity: 0;
+  animation-name: animated-grid-cluster-cell;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.animated-grid-cluster-cell-drift {
+  animation-name: animated-grid-cluster-cell-drift;
+}
+
+@keyframes animated-grid-cluster-cell {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  4% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  13% {
+    opacity: 0.5;
+    transform: scale(0.96);
+  }
+  20% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+/* Construction sites: a small blueprint assembles inside a 2x2 block of cells,
+   holds for a moment, then fades so the next site can take the eye. */
+.animated-grid-build {
+  position: absolute;
+  width: var(--build-size, 120px);
+  height: var(--build-size, 120px);
+  color: var(--grid-build-stroke);
+  transform: translate(-50%, -50%);
+}
+
+.animated-grid-build svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.animated-grid-build-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  animation-name: animated-grid-build-draw;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.animated-grid-build-line-late {
+  animation-name: animated-grid-build-draw-late;
+}
+
+.animated-grid-build-plate {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  opacity: 0;
+  animation-name: animated-grid-build-rise;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+.animated-grid-build-bar {
+  fill: var(--grid-build-fill);
+  stroke: currentColor;
+  stroke-width: 0.8;
+  opacity: 0;
+  animation-name: animated-grid-build-rise;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+.animated-grid-build-fill {
+  fill: var(--grid-build-fill);
+  stroke: currentColor;
+  stroke-width: 0.7;
+  opacity: 0;
+  animation-name: animated-grid-build-fill;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+.animated-grid-build-flash {
+  fill: var(--grid-accent);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: animated-grid-build-flash;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes animated-grid-build-draw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.9;
+  }
+  16% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  48% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  58%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes animated-grid-build-draw-late {
+  0%,
+  10% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.8;
+  }
+  28% {
+    stroke-dashoffset: 0;
+    opacity: 0.8;
+  }
+  48% {
+    opacity: 0.8;
+  }
+  58%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes animated-grid-build-rise {
+  0%,
+  2% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  16% {
+    opacity: 0.9;
+    transform: translate3d(0, 0, 0);
+  }
+  48% {
+    opacity: 0.9;
+    transform: translate3d(0, 0, 0);
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes animated-grid-build-fill {
+  0%,
+  22% {
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.85;
+  }
+  48% {
+    opacity: 0.85;
+  }
+  58%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes animated-grid-build-flash {
+  0%,
+  34% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  48% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes animated-grid-cluster-cell-drift {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.7);
+  }
+  5% {
+    opacity: 0.75;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  16% {
+    opacity: 0.45;
+    transform: translate3d(var(--grid-cell), 0, 0) scale(1);
+  }
+  22% {
+    opacity: 0;
+    transform: translate3d(var(--grid-cell), 0, 0) scale(0.9);
+  }
+}
+
+/* Blueprint annotations: tiny monospace labels and corner crosshairs. */
+.animated-grid-meta {
+  position: absolute;
+  font-family: var(--font-readable-mono);
+  font-size: 0.55rem;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--grid-meta);
+  user-select: none;
+}
+
+.animated-grid-meta-tl {
+  top: 5.5rem;
+  left: 1rem;
+}
+
+.animated-grid-meta-tr {
+  top: 5.5rem;
+  right: 1rem;
+}
+
+.animated-grid-meta-bl {
+  bottom: 1rem;
+  left: 1rem;
+}
+
+.animated-grid-meta-br {
+  bottom: 1rem;
+  right: 1rem;
+}
+
+.animated-grid-crosshair {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  color: var(--grid-square-border);
+  opacity: 0.4;
+}
+
+.animated-grid-crosshair::before,
+.animated-grid-crosshair::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+
+.animated-grid-crosshair::before {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.animated-grid-crosshair::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+
+.animated-grid-crosshair-tl {
+  top: 3rem;
+  left: 2.5rem;
+}
+
+.animated-grid-crosshair-tr {
+  top: 3rem;
+  right: 2.5rem;
+}
+
+.animated-grid-crosshair-bl {
+  bottom: 3rem;
+  left: 2.5rem;
+}
+
+.animated-grid-crosshair-br {
+  bottom: 3rem;
+  right: 2.5rem;
+}
+
+/* Deeper teals keep the blueprint readable on the light cream shell. */
+:root[data-theme="light"] .animated-grid {
+  --grid-line: rgb(15 23 42 / 5%);
+  --grid-build-stroke: rgb(13 148 136 / 40%);
+  --grid-build-fill: rgb(13 148 136 / 10%);
+  --grid-accent: rgb(13 148 136 / 60%);
+  --grid-accent-soft: rgb(13 148 136 / 16%);
+  --grid-haze: rgb(13 148 136 / 5%);
+  --grid-square-border: rgb(13 148 136 / 78%);
+  --grid-square-fill: rgb(13 148 136 / 22%);
+  --grid-meta: rgb(15 118 110 / 35%);
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated-grid-scan,
+  .animated-grid-cluster,
+  .animated-grid-build {
+    display: none;
+  }
+
+  .animated-grid-haze {
+    animation: none;
+    opacity: 0.7;
+  }
+
+  .animated-grid-pulse {
+    animation: none;
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+}
+
