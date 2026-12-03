@@ -784,20 +784,20 @@ body {
 /* ---------------------------------------------------------------------------
    Projects page: animated engineering grid.
    Thin blueprint lines with a slow scan crossing the page, ambient pulses at
-   selected intersections and occasional square clusters. Decorative only: the
-   layer is pointer-events-none and sits behind every piece of content.
+   selected intersections and construction sites. Decorative only: the layer
+   is pointer-events-none and sits behind every piece of content.
 --------------------------------------------------------------------------- */
 .animated-grid {
   --grid-cell: 60px;
-  --grid-build-stroke: rgb(94 234 212 / 24%);
-  --grid-build-fill: rgb(45 212 191 / 9%);
-  --grid-line: rgb(148 163 184 / 6%);
-  --grid-accent: rgb(94 234 212 / 70%);
-  --grid-accent-soft: rgb(45 212 191 / 18%);
-  --grid-haze: rgb(45 212 191 / 5%);
-  --grid-square-border: rgb(94 234 212 / 88%);
-  --grid-square-fill: rgb(45 212 191 / 26%);
-  --grid-meta: rgb(94 234 212 / 22%);
+  --grid-build-stroke: rgb(153 246 228 / 62%);
+  --grid-build-fill: rgb(45 212 191 / 24%);
+  --grid-line: rgb(148 163 184 / 10%);
+  --grid-accent: rgb(153 246 228 / 95%);
+  --grid-accent-soft: rgb(45 212 191 / 36%);
+  --grid-haze: rgb(45 212 191 / 9%);
+  --grid-square-border: rgb(153 246 228 / 95%);
+  --grid-square-fill: rgb(45 212 191 / 32%);
+  --grid-meta: rgb(94 234 212 / 42%);
   background: #000000;
 }
 
@@ -885,7 +885,7 @@ body {
   left: 0;
   right: 0;
   height: 1px;
-  box-shadow: 0 0 14px rgb(45 212 191 / 10%);
+  box-shadow: 0 0 16px rgb(45 212 191 / 28%);
 }
 
 .animated-grid-scan-line-down {
@@ -901,7 +901,7 @@ body {
     var(--grid-accent-soft) 78%,
     transparent
   );
-  box-shadow: 0 0 14px rgb(45 212 191 / 10%);
+  box-shadow: 0 0 16px rgb(45 212 191 / 28%);
 }
 
 @keyframes animated-grid-scan-down {
@@ -928,8 +928,8 @@ body {
   width: 3px;
   height: 3px;
   border-radius: 9999px;
-  background: rgb(94 234 212 / 85%);
-  box-shadow: 0 0 6px rgb(45 212 191 / 45%);
+  background: rgb(153 246 228);
+  box-shadow: 0 0 8px rgb(45 212 191 / 80%);
   opacity: 0;
   transform: translate(-50%, -50%);
   animation-name: animated-grid-scan-dot;
@@ -963,7 +963,7 @@ body {
     var(--grid-accent-soft) 46%,
     transparent 72%
   );
-  box-shadow: 0 0 10px rgb(45 212 191 / 22%);
+  box-shadow: 0 0 12px rgb(45 212 191 / 48%);
   transform: translate(-50%, -50%) scale(0.5);
   animation-name: animated-grid-pulse;
   animation-timing-function: ease-in-out;
@@ -990,50 +990,6 @@ body {
   100% {
     opacity: 0;
     transform: translate(-50%, -50%) scale(0.5);
-  }
-}
-
-/* A few small squares gather in neighbouring cells, then break apart. */
-.animated-grid-cluster {
-  position: absolute;
-  display: grid;
-  grid-template-columns: repeat(2, var(--cluster-square, 8px));
-  gap: var(--cluster-gap, 4px);
-  transform: translate(-50%, -50%);
-}
-
-.animated-grid-cluster-cell {
-  width: var(--cluster-square, 8px);
-  height: var(--cluster-square, 8px);
-  border: 1px solid var(--grid-square-border);
-  background: var(--grid-square-fill);
-  opacity: 0;
-  animation-name: animated-grid-cluster-cell;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-.animated-grid-cluster-cell-drift {
-  animation-name: animated-grid-cluster-cell-drift;
-}
-
-@keyframes animated-grid-cluster-cell {
-  0%,
-  100% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  4% {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  13% {
-    opacity: 0.5;
-    transform: scale(0.96);
-  }
-  20% {
-    opacity: 0;
-    transform: scale(0.82);
   }
 }
 
@@ -1215,26 +1171,6 @@ body {
   }
 }
 
-@keyframes animated-grid-cluster-cell-drift {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) scale(0.7);
-  }
-  5% {
-    opacity: 0.75;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  16% {
-    opacity: 0.45;
-    transform: translate3d(var(--grid-cell), 0, 0) scale(1);
-  }
-  22% {
-    opacity: 0;
-    transform: translate3d(var(--grid-cell), 0, 0) scale(0.9);
-  }
-}
-
 /* Blueprint annotations: tiny monospace labels and corner crosshairs. */
 .animated-grid-meta {
   position: absolute;
@@ -1272,7 +1208,7 @@ body {
   width: 13px;
   height: 13px;
   color: var(--grid-square-border);
-  opacity: 0.4;
+  opacity: 0.55;
 }
 
 .animated-grid-crosshair::before,
@@ -1318,21 +1254,20 @@ body {
 
 /* Deeper teals keep the blueprint readable on the light cream shell. */
 :root[data-theme="light"] .animated-grid {
-  --grid-line: rgb(15 23 42 / 5%);
-  --grid-build-stroke: rgb(13 148 136 / 40%);
-  --grid-build-fill: rgb(13 148 136 / 10%);
-  --grid-accent: rgb(13 148 136 / 60%);
-  --grid-accent-soft: rgb(13 148 136 / 16%);
-  --grid-haze: rgb(13 148 136 / 5%);
-  --grid-square-border: rgb(13 148 136 / 78%);
-  --grid-square-fill: rgb(13 148 136 / 22%);
-  --grid-meta: rgb(15 118 110 / 35%);
+  --grid-line: rgb(15 23 42 / 9%);
+  --grid-build-stroke: rgb(13 148 136 / 72%);
+  --grid-build-fill: rgb(13 148 136 / 20%);
+  --grid-accent: rgb(13 148 136 / 90%);
+  --grid-accent-soft: rgb(13 148 136 / 28%);
+  --grid-haze: rgb(13 148 136 / 9%);
+  --grid-square-border: rgb(13 148 136 / 92%);
+  --grid-square-fill: rgb(13 148 136 / 30%);
+  --grid-meta: rgb(15 118 110 / 58%);
   background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animated-grid-scan,
-  .animated-grid-cluster,
   .animated-grid-build {
     display: none;
   }
@@ -1344,7 +1279,7 @@ body {
 
   .animated-grid-pulse {
     animation: none;
-    opacity: 0.25;
+    opacity: 0.4;
     transform: translate(-50%, -50%) scale(0.9);
   }
 }
