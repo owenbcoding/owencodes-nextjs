@@ -131,8 +131,8 @@ export default function Home() {
             <div className="mt-10 flex w-full flex-col items-center md:ml-10 md:w-1/2 md:items-start">
               <div className="mx-auto flex w-full max-w-prose flex-col items-start justify-center gap-2 text-left">
                 <h2 className="theme-heading text-4xl font-bold">About me!</h2>
-                <p className="theme-body mb-5 text-lg leading-relaxed md:text-xl">
-                  I am a Self taught developer with a passion for coding and
+                <p className="theme-body mb-5 text-lg leading-relaxed md:text-xl mt-5">
+                  Self taught developer with a passion for coding and
                   problem-solving.
                 </p>
                 {/* Hidden for now: links to the hardware projects section, which
