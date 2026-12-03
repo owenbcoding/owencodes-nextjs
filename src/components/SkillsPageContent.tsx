@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Footer } from "@/components/Footer";
 import { MainNavigation } from "@/components/MainNavigation";
+import { TerminalStory } from "@/components/TerminalStory";
 
 const categories = [
   "All",
@@ -314,6 +315,33 @@ export function SkillsPageContent() {
             <span className="ml-1 inline-block h-3 w-1 animate-pulse bg-teal-300 align-middle" />
           </div>
         </header>
+
+        <section
+          aria-labelledby="terminal-story-heading"
+          className="mt-12 page-fade-in page-fade-in-delay-1 sm:mt-16"
+        >
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="theme-accent-text font-mono text-xs uppercase tracking-[0.2em]">
+                00 / Your project, from repo to live
+              </p>
+              <h2
+                id="terminal-story-heading"
+                className="theme-heading mt-2 text-3xl font-bold sm:text-4xl"
+              >
+                How I ship.
+              </h2>
+            </div>
+            <p className="theme-muted max-w-sm text-sm leading-relaxed">
+              Tell me the stack and this is how your project gets set up — repo,
+              install, tests, build, deploy.
+            </p>
+          </div>
+
+          <div className="mt-7">
+            <TerminalStory />
+          </div>
+        </section>
 
         <section aria-labelledby="skills-heading" className="mt-12 sm:mt-16">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">

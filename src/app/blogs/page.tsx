@@ -74,14 +74,11 @@ export default async function BlogsPage({
             <section aria-labelledby="featured-heading" className="mb-14">
               <div className="mb-6 flex items-end justify-between gap-4">
                 <div>
-                  <p className="theme-accent-text mb-1 text-xs font-semibold tracking-[0.2em] uppercase">
-                    Hand-picked reads
-                  </p>
                   <h2
                     id="featured-heading"
                     className="theme-heading text-2xl font-semibold sm:text-3xl"
                   >
-                    Featured
+                    Featured Articles
                   </h2>
                 </div>
               </div>
