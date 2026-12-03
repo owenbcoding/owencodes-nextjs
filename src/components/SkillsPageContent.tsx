@@ -323,7 +323,7 @@ export function SkillsPageContent() {
           <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="theme-accent-text font-mono text-xs uppercase tracking-[0.2em]">
-                00 / From idea to first signup
+                00 / Your project, from repo to live
               </p>
               <h2
                 id="terminal-story-heading"
@@ -333,8 +333,8 @@ export function SkillsPageContent() {
               </h2>
             </div>
             <p className="theme-muted max-w-sm text-sm leading-relaxed">
-              A Leadscout deploy, start to finish — every command is a skill in
-              use.
+              Tell me the stack and this is how your project gets set up — repo,
+              install, tests, build, deploy.
             </p>
           </div>
 
