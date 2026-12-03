@@ -488,7 +488,33 @@ body {
 }
 
 .skills-hero-panel {
+  --skills-spectrum: linear-gradient(
+    120deg,
+    #ff286f,
+    #a855f7,
+    #20d9ed,
+    #4ade80,
+    #ffb52e,
+    #ff286f
+  );
   background: rgb(2 6 23 / 25%);
+}
+
+/* The hero box carries the same spectrum ring as the skill cards. It stays
+   static so the large panel never repaints on a timer. */
+.skills-hero-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid transparent;
+  border-radius: inherit;
+  background: var(--skills-spectrum) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 .skills-page-accent {
