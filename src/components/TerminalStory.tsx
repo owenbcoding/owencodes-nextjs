@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 /* ---------------------------------------------------------------------------
-   Story data. Edit this array to change what the terminal says; the playback
-   logic below reads it generically, so no other change is needed.
+   Story data.
+
+   The story is built from the stack the visitor picks: PROFILES holds one
+   pipeline per stack (scaffold → install → database → test → build → deploy),
+   and buildScript() stitches the shared parts (brief, repo, push) around it.
 
    - story:    a bold narration line printed between commands
    - command:  a shell command that gets typed, plus the output lines it prints
@@ -13,141 +16,590 @@ import { useEffect, useRef, useState } from "react";
 
 type OutputTone = "output" | "success" | "comment";
 
+type OutputLine = {
+  text: string;
+  tone?: OutputTone;
+  /** Extra beat before this line prints, for suspense. */
+  pauseBeforeMs?: number;
+};
+
 type StoryStep =
   | { kind: "story"; text: string }
-  | {
-      kind: "command";
-      command: string;
-      outputs?: {
-        text: string;
-        tone?: OutputTone;
-        /** Extra beat before this line prints, for suspense. */
-        pauseBeforeMs?: number;
-      }[];
-    }
+  | { kind: "command"; command: string; outputs?: OutputLine[] }
   | { kind: "progress"; label: string; note?: string };
 
-const PROMPT = "owen@leadscout ~ %";
+/** One command plus the narration that sets it up. */
+type Beat = {
+  story?: string;
+  command: string;
+  outputs?: OutputLine[];
+  /** Prints a progress bar after this command, e.g. a production build. */
+  progress?: string;
+  note?: string;
+};
 
-const SCRIPT: StoryStep[] = [
-  {
-    kind: "story",
-    text: "Idea on a Sunday. A SaaS that finds the leads actually worth your time.",
-  },
-  {
-    kind: "command",
-    command: "git clone git@github.com:owencodes/leadscout.git && cd leadscout",
-    outputs: [
-      { text: "Cloning into 'leadscout'...", tone: "output" },
-      { text: "1 repo, 0 excuses.", tone: "success" },
-    ],
-  },
-  {
-    kind: "story",
-    text: "Laravel and PHP on the API. React and TypeScript everywhere people touch.",
-  },
-  {
-    kind: "command",
-    command: "composer install",
-    outputs: [
-      { text: "Installing laravel/framework, sanctum, horizon...", tone: "output" },
-      { text: "142 packages installed in 18.4s", tone: "output" },
-      { text: "# PHP 8.3 · Laravel 11 · queues ready", tone: "comment" },
-      { text: "OK", tone: "success" },
-    ],
-  },
-  {
-    kind: "command",
-    command: "php artisan migrate --seed",
-    outputs: [
-      { text: "INFO  Running migrations...", tone: "output" },
-      { text: "  users  leads  companies  subscriptions", tone: "output" },
-      { text: "INFO  Seeded 12 demo workspaces", tone: "output" },
-      { text: "PostgreSQL 16 · 4 tables live", tone: "success" },
-    ],
-  },
-  {
-    kind: "story",
-    text: "Half the product is an agent that reads like a very patient analyst.",
-  },
-  {
-    kind: "command",
-    command: "php artisan agent:sync --provider=openai",
-    outputs: [
-      { text: "# CrewAI researcher → OpenAI analyst → scored lead", tone: "comment" },
-      { text: "synced 240 companies, scored 1,180 contacts", tone: "output" },
-      { text: "queue empty — no wasted tokens", tone: "success" },
-    ],
-  },
-  {
-    kind: "story",
-    text: "Then the part nobody sees: a build that has to be boring.",
-  },
-  {
-    kind: "command",
-    command: "npm run build",
-    outputs: [{ text: "TypeScript check passed · 0 errors", tone: "output" }],
-  },
-  { kind: "progress", label: "building production bundle", note: "React · TypeScript" },
-  {
-    kind: "command",
-    command: "php artisan test",
-    outputs: [
-      { text: "PASS  Tests\\Feature\\SignupTest", tone: "output" },
-      { text: "PASS  Tests\\Feature\\LeadScoringTest", tone: "output" },
-      { text: "98 passed (241 assertions) · 2.14s", tone: "success" },
-    ],
-  },
-  {
-    kind: "story",
-    text: "Green tests. Time to give it somewhere to live.",
-  },
-  {
-    kind: "command",
-    command: "docker compose up -d",
-    outputs: [
-      { text: "app  nginx  postgres  redis  worker", tone: "output" },
-      { text: "5 containers running · all healthy", tone: "success" },
-    ],
-  },
-  { kind: "progress", label: "pushing image to registry", note: "Docker · DigitalOcean" },
-  {
-    kind: "command",
-    command: "ssh deploy@my-droplet && ./deploy.sh",
-    outputs: [
-      { text: "# Nginx reload → zero downtime release", tone: "comment" },
-      { text: "latest image pulled · migrations applied", tone: "output" },
-      { text: "leadscout.app is live", tone: "success" },
-    ],
-  },
-  {
-    kind: "story",
-    text: "Now the only thing left is the moment it stops being a demo.",
-  },
-  {
-    kind: "command",
-    command: "tail -f storage/logs/signups.log",
-    outputs: [
-      { text: "following storage/logs/signups.log", tone: "comment" },
+type Profile = {
+  /** Read out by `cat brief.md`, so keep it terse. */
+  brief: string;
+  scaffold: Beat;
+  install: Beat;
+  database?: Beat[];
+  test: Beat;
+  build: Beat;
+  /** Stacks with an agent layer also run the artisan sync. */
+  agent?: boolean;
+  deploy: Beat[];
+  closer: string;
+};
+
+const PROMPT = "~/client-project %";
+const REPO = "git@github.com:client-project/app.git";
+
+const STACK_ORDER = [
+  "laravel",
+  "next",
+  "react",
+  "vue",
+  "ai",
+  "shopify",
+] as const;
+
+type StackKey = (typeof STACK_ORDER)[number];
+
+const STACK_LABELS: Record<StackKey, string> = {
+  laravel: "Laravel",
+  next: "Next",
+  react: "React",
+  vue: "Vue",
+  ai: "AI agents",
+  shopify: "Shopify",
+};
+
+const PROFILES: Record<StackKey, Profile> = {
+  laravel: {
+    brief: "laravel · php · postgres · docker",
+    scaffold: {
+      story:
+        "Laravel for the API — asked for by name, so it gets set up by name.",
+      command: "composer create-project laravel/laravel api",
+      outputs: [
+        {
+          text: "# PHP 8.3 · Laravel 11 · no starter kit, no cruft",
+          tone: "comment",
+        },
+        { text: "api/ scaffolded · artisan ready", tone: "success" },
+      ],
+    },
+    install: {
+      story: "Then the dependencies, pinned and reproducible.",
+      command: "composer install",
+      outputs: [
+        {
+          text: "Installing laravel/framework, sanctum, horizon...",
+          tone: "output",
+        },
+        { text: "142 packages installed in 18.4s", tone: "output" },
+        { text: "OK", tone: "success" },
+      ],
+    },
+    database: [
       {
-        text: "02:14  signup  hello@acme.co  plan=pro",
-        tone: "success",
-        pauseBeforeMs: 2200,
+        story: "Then the data needs somewhere real to live.",
+        command: "php artisan migrate --seed",
+        outputs: [
+          { text: "INFO  Running migrations...", tone: "output" },
+          { text: "  users  leads  companies  subscriptions", tone: "output" },
+          { text: "INFO  Seeded 12 demo workspaces", tone: "output" },
+          { text: "PostgreSQL 16 · 4 tables live", tone: "success" },
+        ],
+      },
+      {
+        command: "psql \"$DATABASE_URL\" -c '\\dt'",
+        outputs: [
+          { text: " public | companies | table | postgres", tone: "output" },
+          { text: " public | users     | table | postgres", tone: "output" },
+          { text: "connected as client_project", tone: "comment" },
+        ],
       },
     ],
+    test: {
+      story: "Now the boring part — the part that has to stay boring.",
+      command: "php artisan test",
+      outputs: [
+        { text: "PASS  Tests\\Feature\\SignupTest", tone: "output" },
+        { text: "PASS  Tests\\Feature\\LeadScoringTest", tone: "output" },
+        { text: "98 passed (241 assertions) · 2.14s", tone: "success" },
+      ],
+    },
+    build: {
+      command: "pnpm run build",
+      outputs: [{ text: "TypeScript check passed · 0 errors", tone: "output" }],
+      progress: "Building production bundle",
+      note: "Laravel · Next · TypeScript",
+    },
+    agent: true,
+    deploy: [
+      {
+        story: "Green tests, green build. Give it a home that restarts itself.",
+        command: "docker compose up -d",
+        outputs: [
+          { text: "app  web  nginx  postgres  redis  worker", tone: "output" },
+          { text: "6 containers running · all healthy", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose logs --tail=20 api",
+        outputs: [
+          { text: "api  | ready on :8000", tone: "output" },
+          { text: "web  | ready on :3000", tone: "output" },
+          { text: "no errors in the last 20 lines", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose exec nginx nginx -s reload",
+        outputs: [
+          {
+            text: "# config tested, workers reloaded, zero downtime",
+            tone: "comment",
+          },
+          { text: "client-project.app is live", tone: "success" },
+        ],
+      },
+    ],
+    closer: "No SSH hop, no tailing logs at 2am. Their product is live.",
   },
-  {
-    kind: "story",
-    text: "02:14 AM — someone who isn't me typed their email. Ship it.",
+
+  next: {
+    brief: "next · typescript · postgres · docker",
+    scaffold: {
+      story:
+        "Next for the front end — TypeScript, App Router, no decisions left open.",
+      command: "pnpm create next-app web --ts --tailwind --eslint",
+      outputs: [
+        { text: "# App Router · TypeScript · Tailwind", tone: "comment" },
+        { text: "web/ scaffolded · 0 warnings", tone: "success" },
+      ],
+    },
+    install: {
+      story: "Dependencies in, lockfile committed.",
+      command: "npm install",
+      outputs: [
+        { text: "added 318 packages in 6.2s", tone: "output" },
+        { text: "0 vulnerabilities", tone: "success" },
+      ],
+    },
+    database: [
+      {
+        story: "Then the data layer, checked against the real database.",
+        command: "psql \"$DATABASE_URL\" -c '\\dt'",
+        outputs: [
+          { text: " public | accounts | table | postgres", tone: "output" },
+          { text: " public | sessions | table | postgres", tone: "output" },
+          { text: "connected as client_project", tone: "comment" },
+        ],
+      },
+    ],
+    test: {
+      story: "Now the boring part — the part that has to stay boring.",
+      command: "pnpm test",
+      outputs: [
+        { text: "PASS  app/(marketing)/page.test.tsx", tone: "output" },
+        { text: "PASS  lib/auth/session.test.ts", tone: "output" },
+        { text: "42 passed (67 assertions) · 1.81s", tone: "success" },
+      ],
+    },
+    build: {
+      command: "pnpm run build",
+      outputs: [{ text: "TypeScript check passed · 0 errors", tone: "output" }],
+      progress: "Building production bundle",
+      note: "Next · TypeScript",
+    },
+    agent: true,
+    deploy: [
+      {
+        story: "Green tests, green build. Give it a home that restarts itself.",
+        command: "docker compose up -d",
+        outputs: [
+          { text: "web  nginx  postgres  redis", tone: "output" },
+          { text: "4 containers running · all healthy", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose logs --tail=20 web",
+        outputs: [
+          { text: "web  | ready on :3000", tone: "output" },
+          { text: "no errors in the last 20 lines", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose exec nginx nginx -s reload",
+        outputs: [
+          { text: "# config tested, zero downtime release", tone: "comment" },
+          { text: "client-project.app is live", tone: "success" },
+        ],
+      },
+    ],
+    closer: "Their repo, their containers, their name on the domain.",
   },
-];
+
+  react: {
+    brief: "react · typescript · vite",
+    scaffold: {
+      story: "They asked for React, so it is plain React — no framework tax.",
+      command: "npm create vite@latest web -- --template react-ts",
+      outputs: [
+        { text: "# Vite · React · TypeScript", tone: "comment" },
+        { text: "web/ ready in 1.2s", tone: "success" },
+      ],
+    },
+    install: {
+      story: "Dependencies in, lockfile committed.",
+      command: "npm install",
+      outputs: [
+        { text: "added 214 packages in 4.8s", tone: "output" },
+        { text: "0 vulnerabilities", tone: "success" },
+      ],
+    },
+    test: {
+      story: "Now the boring part — the part that has to stay boring.",
+      command: "npm run test -- --run",
+      outputs: [
+        { text: "✓ src/components/App.test.tsx (6)", tone: "output" },
+        { text: "Tests  24 passed (24) · 1.12s", tone: "success" },
+      ],
+    },
+    build: {
+      command: "npm run build",
+      outputs: [
+        { text: "dist/index.html  0.62 kB", tone: "output" },
+        { text: "dist/assets/index-8f2c.js  148.20 kB", tone: "output" },
+      ],
+      progress: "Building production bundle",
+      note: "React · TypeScript",
+    },
+    deploy: [
+      {
+        story: "Green tests, green build. Give it a home that restarts itself.",
+        command: "docker compose up -d",
+        outputs: [
+          { text: "web  nginx", tone: "output" },
+          { text: "2 containers running · all healthy", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose logs --tail=20 nginx",
+        outputs: [
+          { text: "nginx | serving /usr/share/nginx/html", tone: "output" },
+          { text: "no 404s, no 502s", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose exec nginx nginx -s reload",
+        outputs: [
+          { text: "# config tested, zero downtime release", tone: "comment" },
+          { text: "client-project.app is live", tone: "success" },
+        ],
+      },
+    ],
+    closer: "Fast build, fast site. Nothing in there the client can't maintain.",
+  },
+
+  vue: {
+    brief: "vue · typescript · vite",
+    scaffold: {
+      story: "Vue day for the Vue client. Same build, same discipline.",
+      command: "npm create vite@latest web -- --template vue-ts",
+      outputs: [
+        { text: "# Vite · Vue · TypeScript", tone: "comment" },
+        { text: "web/ ready in 1.1s", tone: "success" },
+      ],
+    },
+    install: {
+      story: "Dependencies in, lockfile committed.",
+      command: "npm install",
+      outputs: [
+        { text: "added 189 packages in 4.1s", tone: "output" },
+        { text: "0 vulnerabilities", tone: "success" },
+      ],
+    },
+    test: {
+      story: "Now the boring part — the part that has to stay boring.",
+      command: "npm run test -- --run",
+      outputs: [
+        { text: "✓ src/views/Home.spec.ts (4)", tone: "output" },
+        { text: "Tests  18 passed (18) · 0.94s", tone: "success" },
+      ],
+    },
+    build: {
+      command: "npm run build",
+      outputs: [
+        { text: "dist/index.html  0.48 kB", tone: "output" },
+        { text: "dist/assets/index-91bd.js  96.14 kB", tone: "output" },
+      ],
+      progress: "Building production bundle",
+      note: "Vue · TypeScript",
+    },
+    deploy: [
+      {
+        story: "Green tests, green build. Give it a home that restarts itself.",
+        command: "docker compose up -d",
+        outputs: [
+          { text: "web  nginx", tone: "output" },
+          { text: "2 containers running · all healthy", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose logs --tail=20 nginx",
+        outputs: [
+          { text: "nginx | serving /usr/share/nginx/html", tone: "output" },
+          { text: "no 404s, no 502s", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose exec nginx nginx -s reload",
+        outputs: [
+          { text: "# config tested, zero downtime release", tone: "comment" },
+          { text: "client-project.app is live", tone: "success" },
+        ],
+      },
+    ],
+    closer: "Reactive where it helps, static where it doesn't.",
+  },
+
+  ai: {
+    brief: "ai agents · python · crewai",
+    scaffold: {
+      story: "The brief says AI, so the crew gets scaffolded first.",
+      command: "python agents/agents.py --kickoff",
+      outputs: [
+        {
+          text: "# CrewAI crew: researcher → analyst → scorer",
+          tone: "comment",
+        },
+        { text: "kickoff complete · 240 companies scored", tone: "success" },
+      ],
+    },
+    install: {
+      story: "Pinned Python dependencies, no surprise upgrades.",
+      command: "pip install -r requirements.txt",
+      outputs: [
+        { text: "Collecting crewai, openai, pydantic...", tone: "output" },
+        { text: "38 packages installed", tone: "success" },
+      ],
+    },
+    test: {
+      story: "Agents get tests too — cheap ones before the expensive ones.",
+      command: "pytest -q",
+      outputs: [
+        { text: ".........", tone: "output" },
+        { text: "9 passed in 3.42s", tone: "success" },
+      ],
+    },
+    build: {
+      command: "docker compose build worker",
+      outputs: [{ text: "image client-project-worker:latest built", tone: "output" }],
+      progress: "Building agent image",
+      note: "Python · CrewAI",
+    },
+    deploy: [
+      {
+        story: "Then it runs on a schedule instead of on my laptop.",
+        command: "docker compose up -d",
+        outputs: [
+          { text: "worker  scheduler  redis", tone: "output" },
+          { text: "3 containers running · all healthy", tone: "success" },
+        ],
+      },
+      {
+        command: "docker compose logs --tail=20 worker",
+        outputs: [
+          { text: "worker | crew kickoff · 240 leads", tone: "output" },
+          { text: "worker | queue empty · 0 errors", tone: "success" },
+        ],
+      },
+    ],
+    closer: "The agent works nights. Nobody has to babysit it.",
+  },
+
+  shopify: {
+    brief: "shopify · liquid · theme",
+    scaffold: {
+      story: "Shopify and Liquid — the theme gets scaffolded against the store.",
+      command: "shopify theme init client-project",
+      outputs: [
+        { text: "# Liquid · sections · snippets", tone: "comment" },
+        { text: "theme pulled · dev preview ready", tone: "success" },
+      ],
+    },
+    install: {
+      story: "Tooling in, so previews and deploys are one command.",
+      command: "pnpm install",
+      outputs: [
+        { text: "added 96 packages in 3.1s", tone: "output" },
+        { text: "0 vulnerabilities", tone: "success" },
+      ],
+    },
+    test: {
+      story: "Theme Check before anything touches the live store.",
+      command: "shopify theme check",
+      outputs: [
+        { text: "✓ 214 files checked", tone: "output" },
+        { text: "0 errors · 0 warnings", tone: "success" },
+      ],
+    },
+    build: {
+      command: "pnpm run build",
+      outputs: [{ text: "assets compiled · liquid linted", tone: "output" }],
+      progress: "Building theme assets",
+      note: "Liquid · Shopify",
+    },
+    deploy: [
+      {
+        story: "Green checks, so the theme goes to the store.",
+        command: "shopify theme push --store client-project",
+        outputs: [
+          { text: "uploading 214 files...", tone: "output" },
+          { text: "preview link returned · live store untouched", tone: "success" },
+        ],
+      },
+    ],
+    closer: "Preview link in their inbox the same afternoon.",
+  },
+};
+
+/* ---------------------------------------------------------------------------
+   Script assembly
+--------------------------------------------------------------------------- */
+
+function beatSteps(beat?: Beat): StoryStep[] {
+  if (!beat) return [];
+
+  const steps: StoryStep[] = [];
+
+  if (beat.story) steps.push({ kind: "story", text: beat.story });
+  steps.push({
+    kind: "command",
+    command: beat.command,
+    outputs: beat.outputs,
+  });
+  if (beat.progress) {
+    steps.push({ kind: "progress", label: beat.progress, note: beat.note });
+  }
+
+  return steps;
+}
+
+function beatsOf(beats: Beat[] = []): StoryStep[] {
+  return beats.flatMap(beatSteps);
+}
+
+function buildScript(stack: StackKey): StoryStep[] {
+  const profile = PROFILES[stack];
+
+  const header: StoryStep[] = [
+    {
+      kind: "story",
+      text: "New brief, new client. Not a demo — their product, my name on the invoice.",
+    },
+    {
+      kind: "story",
+      text: "Client booked a discovery call. Read-over done and a contract signed before any development started.",
+    },
+    {
+      kind: "story",
+      text: "Then a demo, so they can see it before we build it — if they like what they see we ship, if not we revise and refine until they do.",
+    },
+    {
+      kind: "story",
+      text: "First the repo, so nothing gets built in a random folder on my laptop.",
+    },
+    {
+      kind: "command",
+      command: "cat brief.md",
+      outputs: [
+        { text: "# client-project", tone: "comment" },
+        { text: `repo:  ${REPO}` },
+        { text: `wants: ${profile.brief}` },
+      ],
+    },
+    {
+      kind: "command",
+      command: 'git add . && git commit -m "initial commit"',
+      outputs: [
+        { text: "2 files changed, 148 insertions(+)", tone: "output" },
+        { text: "create mode 100644 brief.md", tone: "output" },
+        { text: "initial commit · master", tone: "success" },
+      ],
+    },
+    {
+      kind: "command",
+      command: `git remote add origin ${REPO} && git branch -M master`,
+      outputs: [
+        { text: "origin → client-project/app (private)", tone: "output" },
+        {
+          text: "master tracks origin/master · nothing pushed yet",
+          tone: "success",
+        },
+      ],
+    },
+  ];
+
+  const agent: StoryStep[] = profile.agent
+    ? [
+        {
+          kind: "story",
+          text: "The agent layer: a crew that reads, a sync that writes.",
+        },
+        {
+          kind: "command",
+          command: "php artisan agent:sync --provider=openai",
+          outputs: [
+            {
+              text: "provider=openai · syncing scores into Postgres",
+              tone: "output",
+            },
+            { text: "1,180 contacts updated · queue empty", tone: "success" },
+          ],
+        },
+      ]
+    : [];
+
+  return [
+    ...header,
+    ...beatSteps(profile.scaffold),
+    ...beatSteps(profile.install),
+    ...beatsOf(profile.database),
+    ...beatSteps(profile.test),
+    ...agent,
+    ...beatSteps(profile.build),
+    {
+      kind: "story",
+      text: "Green tests, green build. Connect it to the repo and ship.",
+    },
+    {
+      kind: "command",
+      command: `git add -A && git commit -m "feat: ${STACK_LABELS[
+        stack
+      ].toLowerCase()} scaffold" && git push -u origin master`,
+      outputs: [
+        { text: "master → origin/master", tone: "output" },
+        {
+          text: "pushed to the client's private repo — they can watch it happen",
+          tone: "success",
+        },
+      ],
+    },
+    ...beatsOf(profile.deploy),
+    { kind: "story", text: profile.closer },
+  ];
+}
 
 /* ---------------------------------------------------------------------------
    Playback
 --------------------------------------------------------------------------- */
 
-const CHAR_BASE_MS = 16;
-const CHAR_JITTER_MS = 24;
+const CHAR_BASE_MS = 11;
+const CHAR_JITTER_MS = 14;
 const FAST_FACTOR = 0.35;
 
 type LineTone =
@@ -167,10 +619,10 @@ type TranscriptLine = {
   done?: boolean;
 };
 
-function buildFullTranscript(): TranscriptLine[] {
+function buildFullTranscript(script: StoryStep[]): TranscriptLine[] {
   const lines: TranscriptLine[] = [];
 
-  SCRIPT.forEach((step, stepIndex) => {
+  script.forEach((step, stepIndex) => {
     if (step.kind === "story") {
       lines.push({ id: `story-${stepIndex}`, tone: "story", text: step.text });
       return;
@@ -204,18 +656,17 @@ function buildFullTranscript(): TranscriptLine[] {
   return lines;
 }
 
-const FULL_TRANSCRIPT = buildFullTranscript();
-
 const toneClass: Record<LineTone, string> = {
   story: "text-green-200",
   command: "text-green-100",
   output: "text-green-400/80",
   success: "text-green-300",
-  comment: "text-green-700",
+  comment: "text-green-600",
   progress: "text-green-500/80",
 };
 
 export function TerminalStory() {
+  const [stack, setStack] = useState<StackKey>("laravel");
   const [lines, setLines] = useState<TranscriptLine[]>([]);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [fast, setFast] = useState(false);
@@ -225,6 +676,9 @@ export function TerminalStory() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const visibleRef = useRef(false);
   const fastRef = useRef(false);
+
+  const script = useMemo(() => buildScript(stack), [stack]);
+  const fullTranscript = useMemo(() => buildFullTranscript(script), [script]);
 
   useEffect(() => {
     fastRef.current = fast;
@@ -273,7 +727,7 @@ export function TerminalStory() {
 
     const waitUntilVisible = async () => {
       while (!cancelled && !visibleRef.current) {
-        await sleep(140);
+        await sleep(120);
       }
       return !cancelled;
     };
@@ -290,30 +744,30 @@ export function TerminalStory() {
 
     const run = async () => {
       setLines([]);
-      if (!(await wait(400))) return;
+      if (!(await wait(300))) return;
 
       while (!cancelled) {
-        for (const [stepIndex, step] of SCRIPT.entries()) {
+        for (const [stepIndex, step] of script.entries()) {
           if (cancelled) return;
 
           if (step.kind === "story") {
-            if (!(await wait(520))) return;
+            if (!(await wait(340))) return;
             pushLine({
               id: `${runId}-story-${stepIndex}`,
               tone: "story",
               text: step.text,
             });
-            if (!(await wait(900))) return;
+            if (!(await wait(820))) return;
             continue;
           }
 
           if (step.kind === "progress") {
             const id = `${runId}-progress-${stepIndex}`;
-            if (!(await wait(420))) return;
+            if (!(await wait(320))) return;
             pushLine({ id, tone: "progress", text: step.label, progress: 0 });
 
-            for (let percent = 6; percent <= 100; percent += 4) {
-              if (!(await wait(percent < 92 ? 60 : 140))) return;
+            for (let percent = 8; percent <= 100; percent += 6) {
+              if (!(await wait(percent < 92 ? 45 : 90))) return;
               const value = Math.min(percent, 100);
               setLines((previous) =>
                 previous.map((line) =>
@@ -327,12 +781,12 @@ export function TerminalStory() {
                 line.id === id ? { ...line, done: true } : line,
               ),
             );
-            if (!(await wait(400))) return;
+            if (!(await wait(300))) return;
             continue;
           }
 
           const id = `${runId}-command-${stepIndex}`;
-          if (!(await wait(420))) return;
+          if (!(await wait(520))) return;
           pushLine({ id, tone: "command", text: "" });
 
           for (let charIndex = 1; charIndex <= step.command.length; charIndex++) {
@@ -348,10 +802,10 @@ export function TerminalStory() {
             );
           }
 
-          if (!(await wait(240))) return;
+          if (!(await wait(280))) return;
 
           for (const [outputIndex, output] of (step.outputs ?? []).entries()) {
-            if (!(await wait(output.pauseBeforeMs ?? 150))) return;
+            if (!(await wait(output.pauseBeforeMs ?? 110))) return;
             pushLine({
               id: `${id}-output-${outputIndex}`,
               tone: output.tone ?? "output",
@@ -360,13 +814,14 @@ export function TerminalStory() {
             });
           }
 
-          if (!(await wait(700))) return;
+          // Breathing room between one command and the next.
+          if (!(await wait(1150))) return;
         }
 
         // Let the finished transcript sit for a moment, then loop.
-        if (!(await wait(2800))) return;
+        if (!(await wait(2400))) return;
         setLines([]);
-        if (!(await wait(700))) return;
+        if (!(await wait(500))) return;
       }
     };
 
@@ -376,9 +831,9 @@ export function TerminalStory() {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [reducedMotion, runId]);
+  }, [script, reducedMotion, runId]);
 
-  const visibleLines = reducedMotion ? FULL_TRANSCRIPT : lines;
+  const visibleLines = reducedMotion ? fullTranscript : lines;
 
   // Keep the newest line in view without moving the page itself.
   useEffect(() => {
@@ -387,107 +842,145 @@ export function TerminalStory() {
   }, [visibleLines, reducedMotion]);
 
   return (
-    <div
-      ref={windowRef}
-      role="region"
-      aria-label="Terminal animation: shipping Leadscout from idea to first signup"
-      onClick={() => setFast((value) => !value)}
-      className="terminal-frame relative overflow-hidden rounded-2xl border border-green-400/20 bg-[#020617] font-mono shadow-[0_0_70px_-18px_rgba(74,222,128,0.35)]"
-    >
-      {/* Title bar */}
-      <div className="flex items-center gap-3 border-b border-green-400/15 bg-green-400/[0.04] px-4 py-2.5">
-        <span aria-hidden="true" className="flex shrink-0 gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-300/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
+    <div>
+      {/* Stack picker: the visitor's answer drives the whole script. */}
+      <div
+        role="group"
+        aria-label="Choose a stack to run in the terminal"
+        className="mb-3 flex flex-wrap items-center gap-2"
+      >
+        <span className="theme-muted mr-1 font-mono text-[0.66rem] uppercase tracking-[0.18em]">
+          What are we building?
         </span>
-        <p className="min-w-0 flex-1 truncate text-[0.7rem] tracking-wide text-green-500/80 sm:text-xs">
-          owencodes@dev — zsh
-        </p>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            setFast((value) => !value);
-          }}
-          aria-pressed={fast}
-          aria-label={
-            fast ? "Playback speed: 2x. Switch to normal speed" : "Playback speed: normal. Switch to 2x"
-          }
-          className="shrink-0 rounded-full border border-green-400/20 px-2.5 py-1 text-[0.65rem] tracking-wider text-green-400/80 transition hover:border-green-400/50 hover:text-green-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400"
-        >
-          {fast ? "2×" : "1×"}
-        </button>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            setRunId((value) => value + 1);
-          }}
-          className="shrink-0 rounded-full border border-green-400/20 px-2.5 py-1 text-[0.65rem] tracking-wider text-green-400/80 transition hover:border-green-400/50 hover:text-green-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400"
-        >
-          replay ↻
-        </button>
+        {STACK_ORDER.map((key) => {
+          const isActive = key === stack;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => {
+                setStack(key);
+                setRunId((value) => value + 1);
+              }}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 ${
+                isActive
+                  ? "skills-filter-active border-teal-300/60 bg-teal-300/15 shadow-[0_0_22px_rgba(45,212,191,0.12)]"
+                  : "theme-pill hover:-translate-y-0.5"
+              }`}
+            >
+              {STACK_LABELS[key]}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Transcript */}
       <div
-        ref={scrollRef}
-        className="terminal-scroll h-[320px] overflow-y-auto overflow-x-hidden px-4 py-4 text-[0.72rem] leading-6 sm:h-[380px] sm:px-5 sm:text-[0.8rem] lg:h-[400px]"
+        ref={windowRef}
+        role="region"
+        aria-label={`Terminal animation: setting up a ${STACK_LABELS[stack]} client project from first commit to deploy`}
+        onClick={() => setFast((value) => !value)}
+        className="terminal-frame relative overflow-hidden rounded-2xl border border-green-400/20 bg-[#020617] font-mono shadow-[0_0_70px_-18px_rgba(74,222,128,0.35)]"
       >
-        <div className="space-y-1 [overflow-wrap:anywhere]">
-          {visibleLines.map((line) => (
-            <div key={line.id} className={toneClass[line.tone]}>
-              {line.tone === "command" ? (
-                <>
-                  <span className="text-green-400">{PROMPT}</span>{" "}
-                  <span className="text-green-100">{line.text}</span>
-                </>
-              ) : line.tone === "progress" ? (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>{line.text}</span>
-                  <span
-                    aria-hidden="true"
-                    className="relative h-1.5 w-24 overflow-hidden rounded-full bg-green-400/15 sm:w-32"
-                  >
+        {/* Title bar */}
+        <div className="flex items-center gap-3 border-b border-green-400/15 bg-green-400/[0.04] px-4 py-2.5">
+          <span aria-hidden="true" className="flex shrink-0 gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-300/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
+          </span>
+          <p className="min-w-0 flex-1 truncate text-[0.7rem] tracking-wide text-green-500/80 sm:text-xs">
+            owencodes@dev — {stack}
+          </p>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              setFast((value) => !value);
+            }}
+            aria-pressed={fast}
+            aria-label={
+              fast
+                ? "Playback speed: 2x. Switch to normal speed"
+                : "Playback speed: normal. Switch to 2x"
+            }
+            className="shrink-0 rounded-full border border-green-400/20 px-2.5 py-1 text-[0.65rem] tracking-wider text-green-400/80 transition hover:border-green-400/50 hover:text-green-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400"
+          >
+            {fast ? "2×" : "1×"}
+          </button>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              setRunId((value) => value + 1);
+            }}
+            className="shrink-0 rounded-full border border-green-400/20 px-2.5 py-1 text-[0.65rem] tracking-wider text-green-400/80 transition hover:border-green-400/50 hover:text-green-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400"
+          >
+            replay ↻
+          </button>
+        </div>
+
+        {/* Transcript */}
+        <div
+          ref={scrollRef}
+          className="terminal-scroll h-[320px] overflow-y-auto overflow-x-hidden px-4 py-4 text-[0.72rem] leading-6 sm:h-[380px] sm:px-5 sm:text-[0.8rem] lg:h-[400px]"
+        >
+          <div className="space-y-1 [overflow-wrap:anywhere]">
+            {visibleLines.map((line) => (
+              <div key={line.id} className={toneClass[line.tone]}>
+                {line.tone === "command" ? (
+                  <>
+                    <span className="text-green-400">{PROMPT}</span>{" "}
+                    <span className="text-green-100">{line.text}</span>
+                  </>
+                ) : line.tone === "progress" ? (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>{line.text}</span>
                     <span
-                      className="absolute inset-y-0 left-0 rounded-full bg-green-400 transition-[width] duration-150 ease-out"
-                      style={{ width: `${line.progress ?? 0}%` }}
-                    />
-                  </span>
-                  <span className="tabular-nums text-green-300">
-                    {line.progress ?? 0}%
-                  </span>
-                  {line.done ? (
-                    <span className="text-green-500/70">done</span>
-                  ) : null}
-                </div>
-              ) : (
-                <>
-                  {line.tone === "story" ? (
-                    <span className="text-green-700"># </span>
-                  ) : null}
-                  <span className={line.tone === "story" ? "font-semibold" : ""}>
-                    {line.text}
-                  </span>
-                </>
-              )}
+                      aria-hidden="true"
+                      className="relative h-1.5 w-24 overflow-hidden rounded-full bg-green-400/15 sm:w-32"
+                    >
+                      <span
+                        className="absolute inset-y-0 left-0 rounded-full bg-green-400 transition-[width] duration-150 ease-out"
+                        style={{ width: `${line.progress ?? 0}%` }}
+                      />
+                    </span>
+                    <span className="tabular-nums text-green-300">
+                      {line.progress ?? 0}%
+                    </span>
+                    {line.done ? (
+                      <span className="text-green-500/70">done</span>
+                    ) : null}
+                  </div>
+                ) : (
+                  <>
+                    {line.tone === "story" ? (
+                      <span className="text-green-600"># </span>
+                    ) : null}
+                    <span
+                      className={line.tone === "story" ? "font-semibold" : ""}
+                    >
+                      {line.text}
+                    </span>
+                  </>
+                )}
+              </div>
+            ))}
+            <div aria-hidden="true" className="flex items-center">
+              <span className="terminal-cursor" />
             </div>
-          ))}
-          <div aria-hidden="true" className="flex items-center">
-            <span className="terminal-cursor" />
           </div>
         </div>
+
+        <div
+          aria-hidden="true"
+          className="terminal-scanlines pointer-events-none absolute inset-0"
+        />
+
+        <p className="border-t border-green-400/10 bg-green-400/[0.03] px-4 py-1.5 text-[0.62rem] tracking-wider text-green-600 sm:text-[0.68rem]">
+          click the window to toggle 2× playback
+        </p>
       </div>
-
-      <div
-        aria-hidden="true"
-        className="terminal-scanlines pointer-events-none absolute inset-0"
-      />
-
-      <p className="border-t border-green-400/10 bg-green-400/[0.03] px-4 py-1.5 text-[0.62rem] tracking-wider text-green-600 sm:text-[0.68rem]">
-        click the window to toggle 2× playback
-      </p>
     </div>
   );
 }
