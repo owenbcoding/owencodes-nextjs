@@ -697,3 +697,48 @@ body {
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Projects page: full-screen showcase with its own scroll.
+   Wheel scrolling over a project image scrubs the row of hero-width previews
+   sideways and snaps between projects. The stage owns that scroll, so the page
+   itself keeps scrolling normally and the footer stays reachable.
+--------------------------------------------------------------------------- */
+.projects-stage {
+  position: relative;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.projects-stage::-webkit-scrollbar {
+  display: none;
+}
+
+/* Stays put inside the stage's scroll, the way the pinned stage used to. */
+.projects-screen {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+
+.projects-track {
+  display: flex;
+  width: 100%;
+  gap: var(--projects-gap, 1.25rem);
+  will-change: transform;
+}
+
+/* Every preview fills the hero-width shell, so one is on screen at a time. */
+/* Cards fill the available height, so the preview artwork is as long as the
+   pinned stage allows and never spills past the bottom of the screen. */
+.projects-card {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+}
+
