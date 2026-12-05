@@ -12,7 +12,16 @@ export const runtime = "nodejs";
 
 // Values pasted into a hosting dashboard often carry a trailing newline or
 // space, which Resend rejects as an invalid address, so trim them all.
-const TO_EMAIL = process.env.CONTACT_MAIL_TO?.trim() || "eoghankb@gmail.com";
+// Submissions are delivered to MAIL_TO_EMAIL (the name used by most Vercel
+// setup docs), falling back to CONTACT_MAIL_TO / CONTACT_EMAIL.
+const TO_EMAIL = (
+  (process.env.MAIL_TO_EMAIL ??
+    process.env.CONTACT_MAIL_TO ??
+    process.env.CONTACT_EMAIL ??
+    "eoghankb@gmail.com")
+    .trim()
+    .toLowerCase()
+);
 
 function resolveFromAddress(): string {
   const explicit = process.env.CONTACT_FROM_EMAIL?.trim();
@@ -185,18 +194,20 @@ ${trimmedMessage}
     if (error) {
       console.error("Resend error:", error);
 
-      // The shared resend.dev sender may only deliver to the Resend account
-      // owner's own address. Any other recipient needs a sender on a verified
-      // domain, so spell that out instead of leaving a bare API error.
-      if (/testing emails/i.test(error.message)) {
-        console.error(
-          `Resend rejected recipient "${TO_EMAIL}" because the sender "${fromAddress}" is the resend.dev test address. ` +
-            'Set CONTACT_FROM_EMAIL (or MAIL_FROM_ADDRESS) to an address on your verified sending domain, e.g. "Owencodes Contact <contact@send.owencodes.dev>".',
-        );
-      }
+      // Don't hide the real cause: a 502 here means Resend refused the send
+      // (usually an unverified From domain, or a recipient the sender can't
+      // use), and the browser is otherwise opaque about it.
+      const reason = /403|422|not verified|domain|testing emails/i.test(error.message)
+        ? `The sender "${fromAddress}" cannot send to "${TO_EMAIL}". Its domain must be verified in Resend, or it must be the address on your Resend account.`
+        : error.message || "unknown Resend error";
+
+      console.error(`Resend rejected the contact email: ${reason}`, {
+        fromAddress,
+        to: TO_EMAIL,
+      });
 
       return NextResponse.json(
-        { error: "Failed to send message. Please try again." },
+        { error: `Could not deliver the message. ${reason}` },
         { status: 502 },
       );
     }
