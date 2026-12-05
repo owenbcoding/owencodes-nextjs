@@ -329,7 +329,7 @@ export function SkillsPageContent() {
                 id="terminal-story-heading"
                 className="theme-heading mt-2 text-3xl font-bold sm:text-4xl"
               >
-                How I ship.
+                How I work.
               </h2>
             </div>
             <p className="theme-muted max-w-sm text-sm leading-relaxed">
