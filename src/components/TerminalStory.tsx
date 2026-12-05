@@ -39,7 +39,7 @@ type Beat = {
 };
 
 type Profile = {
-  /** Read out by `cat brief.md`, so keep it terse. */
+     /** Read out by `cat project-specs.md`, so keep it terse. */
   brief: string;
   scaffold: Beat;
   install: Beat;
@@ -369,7 +369,7 @@ const PROFILES: Record<StackKey, Profile> = {
   ai: {
     brief: "ai agents · python · crewai",
     scaffold: {
-      story: "The brief says AI, so the crew gets scaffolded first.",
+      story: "The project specs say AI, so the crew gets scaffolded first.",
       command: "python agents/agents.py --kickoff",
       outputs: [
         {
@@ -499,7 +499,7 @@ function buildScript(stack: StackKey): StoryStep[] {
   const header: StoryStep[] = [
     {
       kind: "story",
-      text: "New brief, new client. Not a demo — their product, my name on the invoice.",
+      text: "New client, new project specs. Not a demo — their product, my name on the invoice.",
     },
     {
       kind: "story",
@@ -511,11 +511,11 @@ function buildScript(stack: StackKey): StoryStep[] {
     },
     {
       kind: "story",
-      text: "First the repo, so nothing gets built in a random folder on my laptop.",
+      text: "First the repo, so nothing gets built in a random folder on my PC.",
     },
     {
       kind: "command",
-      command: "cat brief.md",
+      command: "cat project-specs.md",
       outputs: [
         { text: "# client-project", tone: "comment" },
         { text: `repo:  ${REPO}` },
@@ -527,7 +527,7 @@ function buildScript(stack: StackKey): StoryStep[] {
       command: 'git add . && git commit -m "initial commit"',
       outputs: [
         { text: "2 files changed, 148 insertions(+)", tone: "output" },
-        { text: "create mode 100644 brief.md", tone: "output" },
+        { text: "create mode 100644 project-specs.md", tone: "output" },
         { text: "initial commit · master", tone: "success" },
       ],
     },
