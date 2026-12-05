@@ -175,10 +175,10 @@ export default function Home() {
                   </span>
                 </a>
                 <ul className="theme-body mb-5 flex w-full flex-col gap-2 text-lg leading-relaxed md:text-xl">
+                  <li>👨‍💻 Full Stack Dev</li>
+                  <li>🤖 AI &amp; automation</li>
                   <li>💻 Self-Taught Programmer</li>
                   <li>🛠️ Building things that matter</li>
-                  <li>🤖 AI &amp; automation</li>
-                  <li>👨‍💻 Full Stack Dev</li>
                 </ul>
                 <div className="mb-6 flex flex-col items-start gap-3">
                   <a
