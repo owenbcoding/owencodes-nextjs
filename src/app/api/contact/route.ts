@@ -183,20 +183,35 @@ ${trimmedMessage}
     });
 
     if (error) {
-      console.error("Resend error:", error);
+      // One structured line so the reason is obvious in the host logs.
+      console.error(
+        `Contact email rejected by Resend (from="${fromAddress}", to="${TO_EMAIL}", name="${error.name}"): ${error.message}`,
+      );
+
+      // The form only reads `error`, so visitors keep the generic wording while
+      // the owner can read the real cause in the network tab or server logs.
+      let detail = error.message;
 
       // The shared resend.dev sender may only deliver to the Resend account
       // owner's own address. Any other recipient needs a sender on a verified
       // domain, so spell that out instead of leaving a bare API error.
       if (/testing emails/i.test(error.message)) {
-        console.error(
-          `Resend rejected recipient "${TO_EMAIL}" because the sender "${fromAddress}" is the resend.dev test address. ` +
-            'Set CONTACT_FROM_EMAIL (or MAIL_FROM_ADDRESS) to an address on your verified sending domain, e.g. "Owencodes Contact <contact@send.owencodes.dev>".',
-        );
+        detail +=
+          ' The sender is the resend.dev test address, which can only deliver to the Resend account owner. ' +
+          'Set CONTACT_FROM_EMAIL (or MAIL_FROM_ADDRESS) to an address on your Resend-verified domain, e.g. "Owencodes Contact <contact@owencodes.dev>".';
+      }
+
+      // send.owencodes.dev only carries the SPF/MX return-path records; the DKIM
+      // key lives on owencodes.dev, so that apex is the verified sending domain.
+      if (/domain is not verified/i.test(error.message)) {
+        detail +=
+          ` "${fromAddress}" sends from a domain that is not verified in Resend. ` +
+          'Verified here: owencodes.dev (DKIM at resend._domainkey.owencodes.dev) with the return path on send.owencodes.dev, ' +
+          'so set CONTACT_FROM_EMAIL to an @owencodes.dev address, e.g. "Owencodes Contact <contact@owencodes.dev>".';
       }
 
       return NextResponse.json(
-        { error: "Failed to send message. Please try again." },
+        { error: "Failed to send message. Please try again.", detail },
         { status: 502 },
       );
     }
