@@ -236,8 +236,11 @@ export function ProjectsShowcase({ projects }: { projects: Project[] }) {
     stage.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
 
-    // Line the row up with wherever the browser restored the showcase scroll.
-    syncRow();
+    // Line the row up after the browser restores the showcase scroll position.
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      syncRow();
+    });
 
     return () => {
       stage.removeEventListener("scroll", onScroll);
