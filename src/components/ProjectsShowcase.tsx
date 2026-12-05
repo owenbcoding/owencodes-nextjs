@@ -364,7 +364,7 @@ export function ProjectsShowcase({ projects }: { projects: Project[] }) {
       aria-roledescription="carousel"
       aria-label="Project showcase"
     >
-      <div className="projects-screen mx-auto flex w-full max-w-6xl flex-col px-4 pt-24 pb-24 sm:pt-28 sm:pb-28">
+      <div className="projects-screen mx-auto flex w-full max-w-6xl flex-col px-4 pt-20 pb-4 sm:pt-24 sm:pb-6">
         <header className="shrink-0 text-center">
           <p className="theme-accent-text text-[0.72rem] font-semibold tracking-[0.3em] uppercase sm:text-[0.8rem]">
             Proof of work
@@ -379,7 +379,7 @@ export function ProjectsShowcase({ projects }: { projects: Project[] }) {
           <section
             key={activeProject.slug}
             aria-label="Featured project details"
-            className="page-fade-in relative z-30 mt-4 shrink-0 border-b border-white/10 pb-2.5"
+            className="page-fade-in relative z-30 mt-3 shrink-0 border-b border-white/10 pb-2"
           >
             <div className="flex items-end justify-between gap-4">
               <div className="min-w-0">
@@ -391,10 +391,10 @@ export function ProjectsShowcase({ projects }: { projects: Project[] }) {
                     {activeProject.title}
                   </h2>
                 </div>
-                <p className="theme-muted-soft mt-1 line-clamp-2 max-w-2xl text-xs leading-relaxed sm:text-sm">
+                <p className="theme-muted-soft mt-1 line-clamp-2 max-w-2xl text-xs leading-relaxed [@media(max-height:820px)]:line-clamp-1 sm:text-sm">
                   {activeProject.description}
                 </p>
-                <ul className="mt-2 hidden flex-wrap gap-1.5 sm:flex">
+                <ul className="mt-1.5 hidden flex-wrap gap-1.5 sm:flex">
                   {activeProject.stacks.slice(0, 5).map((stack) => (
                     <li
                       key={`${activeProject.slug}-${stack}`}
@@ -449,7 +449,7 @@ export function ProjectsShowcase({ projects }: { projects: Project[] }) {
 
         {/* Sits under the divider line, so it stays visible while scrolling across. */}
         {count > 0 ? (
-          <div className="relative z-20 mt-1.5 flex shrink-0 items-center gap-3">
+          <div className="relative z-20 mt-1 flex shrink-0 items-center gap-3">
             <span className="theme-muted text-[0.62rem] font-semibold tracking-[0.22em] uppercase">
               Scroll
             </span>
@@ -477,7 +477,7 @@ export function ProjectsShowcase({ projects }: { projects: Project[] }) {
           </div>
         ) : null}
 
-        <div className="relative z-0 mt-5 flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative z-0 mt-3 flex min-h-0 flex-1 overflow-hidden">
           <div ref={trackRef} className="projects-track" aria-live="off">
             {projects.map((project, index) => (
               <ShowcaseCard

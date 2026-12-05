@@ -17,9 +17,14 @@ Publish blog and archive documents in Studio to make them public; drafts stay hi
 pages refresh at least once per minute so new published content appears without a code deployment.
 Contact form messages continue to go directly to `CONTACT_MAIL_TO` through Resend; contact
 submissions are not stored in Sanity. The sender (`CONTACT_FROM_EMAIL`, or `MAIL_FROM_ADDRESS`
-plus `MAIL_FROM_NAME`) must use a domain verified in Resend. Without one the route falls back to
-`onboarding@resend.dev`, which only delivers to the address on the Resend account, so mail to any
-other `CONTACT_MAIL_TO` is rejected with a 403 until a verified-domain sender is configured.
+plus `MAIL_FROM_NAME`) must use a domain verified in Resend. In this project that verified domain is
+`owencodes.dev` (DKIM is published at `resend._domainkey.owencodes.dev`); `send.owencodes.dev` only
+carries the SPF/MX return path, so `@send.owencodes.dev` senders are rejected. Without a sender the
+route falls back to `onboarding@resend.dev`, which only delivers to the address on the Resend account,
+so mail to any other `CONTACT_MAIL_TO` is rejected.
+
+A rejected send returns **502** from `/api/contact` with the generic visitor message in `error` and
+Resend's reason in `detail`; the same reason is logged as `Contact email rejected by Resend (...)`.
 
 Newsletter unsubscribe links use `NEWSLETTER_UNSUBSCRIBE_SECRET` to sign confirmation tokens.
 For compatibility with existing deployments, `NEWSLETTER_SEND_TOKEN` is still accepted as a
