@@ -282,37 +282,42 @@ export function SkillsPageContent() {
           </div>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute right-12 top-[6%] hidden rotate-[-13deg] rounded-2xl border border-teal-300/15 bg-slate-950/50 p-4 font-mono text-xs leading-6 text-teal-100/55 shadow-xl lg:block"
+            className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-5 lg:flex"
           >
-            <span className="text-teal-400">const</span> idea ={" "}
-            <span className="text-amber-200">&quot;SaaS Project&quot;</span>;
-            <br />
-            <span className="text-teal-400">build</span>(idea);
-            <br />
-            <span className="text-teal-400">ship</span>();
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-16 top-[40%] hidden rotate-[5deg] rounded-2xl border border-teal-300/15 bg-slate-950/50 p-4 font-mono text-xs leading-6 text-teal-100/55 shadow-xl lg:block"
-          >
-            <span className="text-teal-400">const</span> idea ={""}
-            <span className="text-amber-200">&quot;Ecommerce Project&quot;</span>;
-            <br />
-            <span className="text-teal-400">build</span>(idea);
-            <br />
-            <span className="text-teal-400">ship</span>();
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-7 right-9 hidden rotate-[-8deg] rounded-2xl border border-teal-300/15 bg-slate-950/50 p-4 font-mono text-xs leading-6 text-teal-100/55 shadow-xl lg:block"
-          >
-            <span className="text-teal-400">const</span> idea ={" "}
-            <span className="text-amber-200">&quot;something useful&quot;</span>;
-            <br />
-            <span className="text-teal-400">build</span>(idea);
-            <br />
-            <span className="text-teal-400">ship</span>();
-            <span className="ml-1 inline-block h-3 w-1 animate-pulse bg-teal-300 align-middle" />
+            <div className="skills-idea-card relative mb-[15px] w-full rotate-[-6deg] rounded-2xl p-[1.5px] shadow-xl">
+              <span aria-hidden="true" className="blog-card-rgb-border" />
+              <div className="blog-card-content relative rounded-[calc(1rem-1.5px)] p-4 font-mono text-xs leading-6 text-teal-100/55">
+                <span className="text-teal-400">const</span> idea ={" "}
+                <span className="text-amber-200">&quot;SaaS Project&quot;</span>;
+                <br />
+                <span className="text-teal-400">build</span>(idea);
+                <br />
+                <span className="text-teal-400">ship</span>();
+              </div>
+            </div>
+            <div className="skills-idea-card relative rotate-[3deg] rounded-2xl p-[1.5px] shadow-xl">
+              <span aria-hidden="true" className="blog-card-rgb-border" />
+              <div className="blog-card-content relative rounded-[calc(1rem-1.5px)] p-4 font-mono text-xs leading-6 text-teal-100/55">
+                <span className="text-teal-400">const</span> idea ={" "}
+                <span className="text-amber-200">&quot;Ecommerce Project&quot;</span>;
+                <br />
+                <span className="text-teal-400">build</span>(idea);
+                <br />
+                <span className="text-teal-400">ship</span>();
+              </div>
+            </div>
+            <div className="skills-idea-card relative mt-[15px] rotate-[-4deg] rounded-2xl p-[1.5px] shadow-xl">
+              <span aria-hidden="true" className="blog-card-rgb-border" />
+              <div className="blog-card-content relative rounded-[calc(1rem-1.5px)] p-4 font-mono text-xs leading-6 text-teal-100/55">
+                <span className="text-teal-400">const</span> idea ={" "}
+                <span className="text-amber-200">&quot;something useful&quot;</span>;
+                <br />
+                <span className="text-teal-400">build</span>(idea);
+                <br />
+                <span className="text-teal-400">ship</span>();
+                <span className="ml-1 inline-block h-3 w-1 animate-pulse bg-teal-300 align-middle" />
+              </div>
+            </div>
           </div>
         </header>
 
