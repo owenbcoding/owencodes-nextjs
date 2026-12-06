@@ -517,6 +517,13 @@ body {
   pointer-events: none;
 }
 
+/* The small angled idea cards inside the hero reuse the skill cards' spectrum
+   border layer, so colour, thickness, opacity and speed all match exactly. */
+.skills-idea-card .blog-card-rgb-border {
+  opacity: 0.55;
+  animation: blog-card-border-shift 6s linear infinite;
+}
+
 .skills-page-accent {
   color: #5eead4;
 }
@@ -770,6 +777,7 @@ body {
 
   /* Keep the spectrum border visible but static rather than sliding. */
   .skills-card .blog-card-rgb-border,
+  .skills-idea-card .blog-card-rgb-border,
   .group:hover .blog-card-rgb-border {
     animation: none;
   }
