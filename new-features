@@ -1,7 +1,112 @@
-New Ideas and features for my site
+# Plan: Email notes and site feedback
 
-Adgregate posts from daily dev news site from my own Profil api and make sure its only ones that I upvote or save the posts,
-So that the posts go onto their own section on the posts page.
+Notes gathered from an email from a visitor about the Owencodes site, plus the
+work implied by them. This is a planning note, not implementation.
 
-Fix the projects page so new projects get pushed to the front of the projects list
+## What the visitor said
 
+- They see an Irish guy with a passion for technology across all areas.
+- **Tracton project and Briolis** are clear and concise. (site calls them
+  Tracton Community and Shopify Ecommerce / brioils.store)
+- **https://www.leadscout.work/** gives a **404** when opened.
+- The site showcases a lot of technology, which is admirable, but it would be
+  better to **tie technologies to the projects page**.
+- **The projects page is not rendering well** on their browser, with **cropped
+  visuals**.
+- They get a sense the site was **vibe coded**, "not necessarily a bad thing".
+- They want **personal passions well presented**: less emphasis on the
+  technologies you can use, more on the **projects that were delivered**.
+- Example: https://rafa.design/ — shows projects simply and very readably.
+
+## LeadScout 404
+
+Check where the 404 comes from before changing anything: the live deployment,
+DNS/domain, or the URL itself. The projects card links straight to
+`https://www.leadscout.work/` in both `imageHref` and `link`, so a dead link is
+visible to visitors.
+
+- Confirm whether the domain still resolves and serves a site (it may be that
+  the project was paused or never publicly shipped).
+- If it is dead: replace the link with the current location, or mark the card
+  as not live / show the archive context instead of a broken CTA.
+- `LeadScout` is also described in `content/project-archive/Project-Archive-002.mdx`
+  and mentioned in the newsletter, so update any place that claims a live URL
+  so the messaging stays consistent.
+
+## Projects page rendering and cropping
+
+The projects page is a single sideways-scrolling showcase (`ProjectsShowcase`),
+not a grid. Likely causes of "cropped visuals" and poor rendering:
+
+- Cards are `object-cover` in a fixed `min-h-[12rem]` frame, so artwork gets
+  cropped to fit; tall or narrow screenshots lose content.
+- A card can only be shown one at a time, and the page needs a full screen of
+  scroll per project — awkward on small or non-standard viewports (the email
+  says "my browser", which may not be desktop).
+- Mouse-wheel behaviour on the stage hijacks vertical page scroll when the
+  pointer is over a project, which can make the page feel broken.
+- Fonts/layout assume large desktop screens; check narrow widths and mobile
+  Safari specifically.
+
+Options:
+
+1. **Keep the showcase but stop cropping** — contain images (`object-contain`
+   or a fixed aspect ratio per project) and give the artwork room instead of
+   filling a tall frame.
+2. **Add a readable grid/list view** in the spirit of rafa.design: project
+   title, one-line description, stack tags, status and a link, all visible at
+   once, with the showcase kept as an optional "preview" mode.
+3. **Test on the actual browser/screen** the email refers to rather than guessing.
+
+Recommendation: treat "readable list of delivered projects" as the primary
+view and keep the visual showcase as a secondary treatment, because it directly
+addresses "less emphasis on the technologies, more on the projects".
+
+## Tying technologies to projects
+
+Currently stacks are free-form tags per project (`stacks` on each `Project`).
+They are not connected to a skills/technologies listing, so the site reads as a
+technology showcase rather than a portfolio.
+
+- Decide whether to keep existing free tags or introduce a small shared
+  technology list (name, optional icon/group) that projects reference.
+- Each project should show its stack as **why it was used for that project**,
+  not as the main event — e.g. a short line in the description plus the tags.
+- Make sure the skills page does not compete with the projects page for
+  attention; the email wants projects first.
+
+## Tone: "vibe coded"
+
+The visitor names the concern directly. It is worth addressing without
+defensiveness:
+
+- Keep project descriptions specific about what was delivered and what was
+  learned (the archive posts already do this well — e.g. the Specsage post
+  talks about prompts, costs, and next steps).
+- Add plain-language context: what the project is for, who it is for, and what
+  the outcome was.
+- Only keep "built with AI / vibe coded" language where it is honest and useful;
+  do not hide it, but do not let it replace the work description.
+
+## Personal passions vs. technology emphasis
+
+- Reorder the projects page so **delivered projects lead** and planned/unshipped
+  builds sit lower or clearly marked (the `plannedProjects` entries already use
+  a "Planned" state).
+- Surface personal projects (hardware/IoT) as part of the same story rather than
+  a separate category afterthought.
+- Consider a short "about / what I care about" note near the top of the projects
+  page, since the visitor wants to see the person behind the work.
+
+## Reference: rafa.design
+
+Look at how it presents projects (simple, readable, project-first) and use it
+as the layout target for the list view. Do not copy content or styling.
+
+## Verification
+
+- Confirm `https://www.leadscout.work/` behaviour before and after any change.
+- Check the projects page at narrow/mobile widths and in the browser named in
+  the email for cropping and scroll behaviour.
+- Build and typecheck after the change; check light/dark theme and keyboard
+  navigation still work for the projects list.
