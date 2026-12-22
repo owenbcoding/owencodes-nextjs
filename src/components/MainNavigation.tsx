@@ -115,7 +115,7 @@ export function MainNavigation() {
           <BrandLogo />
         </Link>
 
-        <ul className="hidden shrink-0 items-center gap-2 md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
+        <ul className="hidden shrink-0 items-center gap-2 md:flex">
           {navItems.map((item) => {
             const active = isActive(item.href);
 
