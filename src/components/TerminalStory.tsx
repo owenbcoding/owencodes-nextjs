@@ -6,10 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
    Story data.
 
    The story is built from the stack the visitor picks: PROFILES holds one
-   pipeline per stack (scaffold → install → database → test → build → deploy),
-   and buildScript() stitches the shared parts (brief, repo, push) around it.
+   pipeline per stack (options → scaffold → install → database → test → build
+   → deploy), and buildScript() stitches the shared parts (brief, repo, push)
+   around it.
 
    - story:    a bold narration line printed between commands
+   - choice:   an installer prompt plus the option picked for the project
    - command:  a shell command that gets typed, plus the output lines it prints
    - progress: an animated progress bar with a label
 --------------------------------------------------------------------------- */
@@ -23,15 +25,26 @@ type OutputLine = {
   pauseBeforeMs?: number;
 };
 
+type Choice = {
+  question: string;
+  answer: string;
+};
+
 type StoryStep =
   | { kind: "story"; text: string }
-  | { kind: "command"; command: string; outputs?: OutputLine[] }
+  | {
+      kind: "command";
+      command: string;
+      choices?: Choice[];
+      outputs?: OutputLine[];
+    }
   | { kind: "progress"; label: string; note?: string };
 
 /** One command plus the narration that sets it up. */
 type Beat = {
   story?: string;
   command: string;
+  choices?: Choice[];
   outputs?: OutputLine[];
   /** Prints a progress bar after this command, e.g. a production build. */
   progress?: string;
@@ -39,7 +52,7 @@ type Beat = {
 };
 
 type Profile = {
-     /** Read out by `cat project-specs.md`, so keep it terse. */
+  /** Read out by `cat project-specs.md`, so keep it terse. */
   brief: string;
   scaffold: Beat;
   install: Beat;
@@ -77,28 +90,39 @@ const STACK_LABELS: Record<StackKey, string> = {
 
 const PROFILES: Record<StackKey, Profile> = {
   laravel: {
-    brief: "laravel · php · postgres · docker",
+    brief: "laravel saas · inertia + react · postgres · stripe",
     scaffold: {
       story:
-        "Laravel for the API — asked for by name, so it gets set up by name.",
-      command: "composer create-project laravel/laravel api",
+        "Laravel for the SaaS. The installer asks the questions — I answer them for a real product.",
+      command: "laravel new client-project",
+      choices: [
+        { question: "Starter kit", answer: "Inertia + React (TypeScript)" },
+        { question: "Authentication", answer: "Laravel Breeze + teams" },
+        { question: "Database", answer: "PostgreSQL 16" },
+        { question: "Payments", answer: "Stripe via Laravel Cashier" },
+        { question: "Queue / jobs", answer: "Redis + Horizon" },
+        { question: "Testing", answer: "Pest" },
+      ],
       outputs: [
         {
-          text: "# PHP 8.3 · Laravel 11 · no starter kit, no cruft",
+          text: "# Inertia · React · TypeScript · Tailwind v4",
           tone: "comment",
         },
-        { text: "api/ scaffolded · artisan ready", tone: "success" },
+        { text: "client-project scaffolded · artisan ready", tone: "success" },
       ],
     },
     install: {
       story: "Then the dependencies, pinned and reproducible.",
-      command: "composer install",
+      command: "composer install && npm install",
       outputs: [
         {
-          text: "Installing laravel/framework, sanctum, horizon...",
+          text: "Installing inertiajs/inertia-laravel, cashier, horizon, sanctum...",
           tone: "output",
         },
-        { text: "142 packages installed in 18.4s", tone: "output" },
+        {
+          text: "146 composer packages · 318 npm packages installed",
+          tone: "output",
+        },
         { text: "OK", tone: "success" },
       ],
     },
@@ -108,16 +132,17 @@ const PROFILES: Record<StackKey, Profile> = {
         command: "php artisan migrate --seed",
         outputs: [
           { text: "INFO  Running migrations...", tone: "output" },
-          { text: "  users  leads  companies  subscriptions", tone: "output" },
+          { text: "  users  teams  leads  companies  subscriptions", tone: "output" },
           { text: "INFO  Seeded 12 demo workspaces", tone: "output" },
-          { text: "PostgreSQL 16 · 4 tables live", tone: "success" },
+          { text: "PostgreSQL 16 · 5 tables live", tone: "success" },
         ],
       },
       {
         command: "psql \"$DATABASE_URL\" -c '\\dt'",
         outputs: [
-          { text: " public | companies | table | postgres", tone: "output" },
-          { text: " public | users     | table | postgres", tone: "output" },
+          { text: " public | companies     | table | postgres", tone: "output" },
+          { text: " public | subscriptions | table | postgres", tone: "output" },
+          { text: " public | users         | table | postgres", tone: "output" },
           { text: "connected as client_project", tone: "comment" },
         ],
       },
@@ -127,15 +152,16 @@ const PROFILES: Record<StackKey, Profile> = {
       command: "php artisan test",
       outputs: [
         { text: "PASS  Tests\\Feature\\SignupTest", tone: "output" },
+        { text: "PASS  Tests\\Feature\\BillingTest", tone: "output" },
         { text: "PASS  Tests\\Feature\\LeadScoringTest", tone: "output" },
         { text: "98 passed (241 assertions) · 2.14s", tone: "success" },
       ],
     },
     build: {
-      command: "pnpm run build",
+      command: "npm run build",
       outputs: [{ text: "TypeScript check passed · 0 errors", tone: "output" }],
-      progress: "Building production bundle",
-      note: "Laravel · Next · TypeScript",
+      progress: "Building Inertia production bundle",
+      note: "Laravel · Inertia · React",
     },
     agent: true,
     deploy: [
@@ -143,15 +169,19 @@ const PROFILES: Record<StackKey, Profile> = {
         story: "Green tests, green build. Give it a home that restarts itself.",
         command: "docker compose up -d",
         outputs: [
-          { text: "app  web  nginx  postgres  redis  worker", tone: "output" },
-          { text: "6 containers running · all healthy", tone: "success" },
+          {
+            text: "app  web  nginx  postgres  redis  horizon  worker",
+            tone: "output",
+          },
+          { text: "7 containers running · all healthy", tone: "success" },
         ],
       },
       {
         command: "docker compose logs --tail=20 api",
         outputs: [
-          { text: "api  | ready on :8000", tone: "output" },
-          { text: "web  | ready on :3000", tone: "output" },
+          { text: "api     | ready on :8000", tone: "output" },
+          { text: "horizon | processing default queue", tone: "output" },
+          { text: "web     | ready on :3000", tone: "output" },
           { text: "no errors in the last 20 lines", tone: "success" },
         ],
       },
@@ -170,19 +200,30 @@ const PROFILES: Record<StackKey, Profile> = {
   },
 
   next: {
-    brief: "next · typescript · postgres · docker",
+    brief: "next saas · typescript · drizzle · postgres · stripe",
     scaffold: {
       story:
-        "Next for the front end — TypeScript, App Router, no decisions left open.",
-      command: "pnpm create next-app web --ts --tailwind --eslint",
+        "Next for the app — TypeScript, App Router, no decisions left open.",
+      command:
+        "pnpm create next-app@latest client-project --ts --tailwind --app --eslint --src-dir --turbopack",
+      choices: [
+        { question: "Router", answer: "App Router" },
+        { question: "Styling", answer: "Tailwind CSS v4" },
+        { question: "UI kit", answer: "shadcn/ui" },
+        { question: "Auth", answer: "Auth.js (NextAuth v5)" },
+        { question: "Database", answer: "PostgreSQL + Drizzle ORM" },
+        { question: "Payments", answer: "Stripe" },
+        { question: "Testing", answer: "Vitest + Playwright" },
+      ],
       outputs: [
-        { text: "# App Router · TypeScript · Tailwind", tone: "comment" },
-        { text: "web/ scaffolded · 0 warnings", tone: "success" },
+        { text: "# App Router · TypeScript · Tailwind · ESLint", tone: "comment" },
+        { text: "client-project/ scaffolded · 0 warnings", tone: "success" },
       ],
     },
     install: {
       story: "Dependencies in, lockfile committed.",
-      command: "npm install",
+      command:
+        "pnpm install && pnpm add drizzle-orm postgres next-auth stripe",
       outputs: [
         { text: "added 318 packages in 6.2s", tone: "output" },
         { text: "0 vulnerabilities", tone: "success" },
@@ -191,10 +232,18 @@ const PROFILES: Record<StackKey, Profile> = {
     database: [
       {
         story: "Then the data layer, checked against the real database.",
+        command: "pnpm drizzle-kit push",
+        outputs: [
+          { text: "Reading schema from src/db/schema.ts", tone: "output" },
+          { text: "account · session · subscription tables applied", tone: "output" },
+          { text: "PostgreSQL 16 · schema in sync", tone: "success" },
+        ],
+      },
+      {
         command: "psql \"$DATABASE_URL\" -c '\\dt'",
         outputs: [
-          { text: " public | accounts | table | postgres", tone: "output" },
-          { text: " public | sessions | table | postgres", tone: "output" },
+          { text: " public | accounts      | table | postgres", tone: "output" },
+          { text: " public | sessions      | table | postgres", tone: "output" },
           { text: "connected as client_project", tone: "comment" },
         ],
       },
@@ -203,8 +252,8 @@ const PROFILES: Record<StackKey, Profile> = {
       story: "Now the boring part — the part that has to stay boring.",
       command: "pnpm test",
       outputs: [
-        { text: "PASS  app/(marketing)/page.test.tsx", tone: "output" },
-        { text: "PASS  lib/auth/session.test.ts", tone: "output" },
+        { text: "PASS  src/app/(marketing)/page.test.tsx", tone: "output" },
+        { text: "PASS  src/lib/auth/session.test.ts", tone: "output" },
         { text: "42 passed (67 assertions) · 1.81s", tone: "success" },
       ],
     },
@@ -243,20 +292,30 @@ const PROFILES: Record<StackKey, Profile> = {
   },
 
   react: {
-    brief: "react · typescript · vite",
+    brief: "react spa · typescript · vite · tanstack",
     scaffold: {
-      story: "They asked for React, so it is plain React — no framework tax.",
-      command: "npm create vite@latest web -- --template react-ts",
+      story:
+        "They asked for React, so it is plain React — no framework tax. Vite and the router are picked up front.",
+      command: "npm create vite@latest client-project -- --template react-ts",
+      choices: [
+        { question: "Build tool", answer: "Vite" },
+        { question: "Language", answer: "TypeScript" },
+        { question: "Router", answer: "TanStack Router" },
+        { question: "Data fetching", answer: "TanStack Query" },
+        { question: "Styling", answer: "Tailwind CSS v4" },
+        { question: "Testing", answer: "Vitest + Testing Library" },
+      ],
       outputs: [
         { text: "# Vite · React · TypeScript", tone: "comment" },
-        { text: "web/ ready in 1.2s", tone: "success" },
+        { text: "client-project/ ready in 1.2s", tone: "success" },
       ],
     },
     install: {
       story: "Dependencies in, lockfile committed.",
-      command: "npm install",
+      command:
+        "npm install && npm install @tanstack/react-router @tanstack/react-query tailwindcss @tailwindcss/vite",
       outputs: [
-        { text: "added 214 packages in 4.8s", tone: "output" },
+        { text: "added 232 packages in 5.1s", tone: "output" },
         { text: "0 vulnerabilities", tone: "success" },
       ],
     },
@@ -305,13 +364,25 @@ const PROFILES: Record<StackKey, Profile> = {
   },
 
   vue: {
-    brief: "vue · typescript · vite",
+    brief: "vue spa · typescript · vite · pinia",
     scaffold: {
-      story: "Vue day for the Vue client. Same build, same discipline.",
-      command: "npm create vite@latest web -- --template vue-ts",
+      story:
+        "Vue day for the Vue client. Same build, same discipline — create-vue asks the setup questions.",
+      command: "npm create vue@latest client-project",
+      choices: [
+        { question: "Language", answer: "TypeScript" },
+        { question: "Router", answer: "Vue Router 4" },
+        { question: "State", answer: "Pinia" },
+        { question: "Testing", answer: "Vitest + Vue Test Utils" },
+        { question: "Linting", answer: "ESLint + Prettier" },
+        { question: "Styling", answer: "Tailwind CSS v4" },
+      ],
       outputs: [
-        { text: "# Vite · Vue · TypeScript", tone: "comment" },
-        { text: "web/ ready in 1.1s", tone: "success" },
+        {
+          text: "# Vue 3 · TypeScript · Vue Router · Pinia · Vitest",
+          tone: "comment",
+        },
+        { text: "client-project/ ready in 1.1s", tone: "success" },
       ],
     },
     install: {
@@ -367,29 +438,39 @@ const PROFILES: Record<StackKey, Profile> = {
   },
 
   ai: {
-    brief: "ai agents · python · crewai",
+    brief: "ai agents · python · crewai · openai",
     scaffold: {
-      story: "The project specs say AI, so the crew gets scaffolded first.",
-      command: "python agents/agents.py --kickoff",
+      story:
+        "The project specs say AI, so the agent stack is picked before any code is written.",
+      command: "uv init client-project-agents --python 3.12",
+      choices: [
+        { question: "Orchestration", answer: "CrewAI" },
+        { question: "Model provider", answer: "OpenAI (GPT-4o)" },
+        { question: "Vector store", answer: "pgvector on Postgres" },
+        { question: "Tools", answer: "Serper search + HTTP" },
+        { question: "API layer", answer: "FastAPI" },
+        { question: "Observability", answer: "Langfuse" },
+        { question: "Scheduling", answer: "Redis queue + scheduler" },
+      ],
       outputs: [
         {
           text: "# CrewAI crew: researcher → analyst → scorer",
           tone: "comment",
         },
-        { text: "kickoff complete · 240 companies scored", tone: "success" },
+        { text: "project initialized · 240 companies queued", tone: "success" },
       ],
     },
     install: {
       story: "Pinned Python dependencies, no surprise upgrades.",
-      command: "pip install -r requirements.txt",
+      command: "uv add crewai crewai-tools openai fastapi pgvector langfuse",
       outputs: [
-        { text: "Collecting crewai, openai, pydantic...", tone: "output" },
-        { text: "38 packages installed", tone: "success" },
+        { text: "Resolving dependencies...", tone: "output" },
+        { text: "42 packages installed", tone: "success" },
       ],
     },
     test: {
       story: "Agents get tests too — cheap ones before the expensive ones.",
-      command: "pytest -q",
+      command: "uv run pytest -q",
       outputs: [
         { text: ".........", tone: "output" },
         { text: "9 passed in 3.42s", tone: "success" },
@@ -399,15 +480,15 @@ const PROFILES: Record<StackKey, Profile> = {
       command: "docker compose build worker",
       outputs: [{ text: "image client-project-worker:latest built", tone: "output" }],
       progress: "Building agent image",
-      note: "Python · CrewAI",
+      note: "Python · CrewAI · FastAPI",
     },
     deploy: [
       {
         story: "Then it runs on a schedule instead of on my laptop.",
         command: "docker compose up -d",
         outputs: [
-          { text: "worker  scheduler  redis", tone: "output" },
-          { text: "3 containers running · all healthy", tone: "success" },
+          { text: "worker  scheduler  api  redis  postgres", tone: "output" },
+          { text: "5 containers running · all healthy", tone: "success" },
         ],
       },
       {
@@ -422,12 +503,24 @@ const PROFILES: Record<StackKey, Profile> = {
   },
 
   shopify: {
-    brief: "shopify · liquid · theme",
+    brief: "shopify · liquid · online store 2.0",
     scaffold: {
-      story: "Shopify and Liquid — the theme gets scaffolded against the store.",
+      story:
+        "Shopify and Liquid — the theme is scaffolded against the store, with the storefront options chosen first.",
       command: "shopify theme init client-project",
+      choices: [
+        { question: "Storefront", answer: "Online Store 2.0 theme" },
+        { question: "Base theme", answer: "Dawn (customised)" },
+        { question: "Templating", answer: "Liquid + JSON sections" },
+        { question: "Styling", answer: "Tailwind CSS" },
+        { question: "Custom features", answer: "Storefront API + app proxy" },
+        { question: "Checks", answer: "Theme Check + Lighthouse" },
+      ],
       outputs: [
-        { text: "# Liquid · sections · snippets", tone: "comment" },
+        {
+          text: "# Liquid · sections · snippets · JSON templates",
+          tone: "comment",
+        },
         { text: "theme pulled · dev preview ready", tone: "success" },
       ],
     },
@@ -480,6 +573,7 @@ function beatSteps(beat?: Beat): StoryStep[] {
   steps.push({
     kind: "command",
     command: beat.command,
+    choices: beat.choices,
     outputs: beat.outputs,
   });
   if (beat.progress) {
@@ -605,6 +699,7 @@ const FAST_FACTOR = 0.35;
 type LineTone =
   | "story"
   | "command"
+  | "prompt"
   | "output"
   | "success"
   | "comment"
@@ -614,6 +709,8 @@ type TranscriptLine = {
   id: string;
   tone: LineTone;
   text: string;
+  /** Selected answer, only used by prompt lines. */
+  answer?: string;
   /** 0–100, only used by progress lines. */
   progress?: number;
   done?: boolean;
@@ -633,6 +730,14 @@ function buildFullTranscript(script: StoryStep[]): TranscriptLine[] {
         id: `command-${stepIndex}`,
         tone: "command",
         text: step.command,
+      });
+      step.choices?.forEach((choice, choiceIndex) => {
+        lines.push({
+          id: `command-${stepIndex}-prompt-${choiceIndex}`,
+          tone: "prompt",
+          text: choice.question,
+          answer: choice.answer,
+        });
       });
       step.outputs?.forEach((output, outputIndex) => {
         lines.push({
@@ -659,6 +764,7 @@ function buildFullTranscript(script: StoryStep[]): TranscriptLine[] {
 const toneClass: Record<LineTone, string> = {
   story: "text-green-200",
   command: "text-green-100",
+  prompt: "text-green-300",
   output: "text-green-400/80",
   success: "text-green-300",
   comment: "text-green-600",
@@ -804,6 +910,17 @@ export function TerminalStory() {
 
           if (!(await wait(280))) return;
 
+          // Installer prompts: one question at a time, each with the picked option.
+          for (const [choiceIndex, choice] of (step.choices ?? []).entries()) {
+            if (!(await wait(choiceIndex === 0 ? 320 : 240))) return;
+            pushLine({
+              id: `${id}-prompt-${choiceIndex}`,
+              tone: "prompt",
+              text: choice.question,
+              answer: choice.answer,
+            });
+          }
+
           for (const [outputIndex, output] of (step.outputs ?? []).entries()) {
             if (!(await wait(output.pauseBeforeMs ?? 110))) return;
             pushLine({
@@ -932,6 +1049,13 @@ export function TerminalStory() {
                   <>
                     <span className="text-green-400">{PROMPT}</span>{" "}
                     <span className="text-green-100">{line.text}</span>
+                  </>
+                ) : line.tone === "prompt" ? (
+                  <>
+                    <span className="text-green-600">? </span>
+                    <span className="text-green-200">{line.text}</span>
+                    <span className="text-green-600"> › </span>
+                    <span className="text-green-100">{line.answer}</span>
                   </>
                 ) : line.tone === "progress" ? (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
