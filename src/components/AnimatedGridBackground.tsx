@@ -8,18 +8,23 @@ const CELL_DESKTOP = 60;
 const CELL_TABLET = 48;
 const CELL_MOBILE = 36;
 
-/** How long one scan sweep takes, shared with the dots it lights up. */
-const SCAN_DOWN_MS = 8000;
-const SCAN_RIGHT_MS = 11000;
-
 /** One build cycle: draw the footprint, stack the floors, then fade away. */
 const BUILD_DURATION = 7200;
-/** Construction-site variants, cycled so the page mixes plans and towers. */
-const BUILD_KINDS = ["plan", "stack", "skyline", "frame"] as const;
+/** Each viewport uses a unique subset of these blueprints. */
+const BUILD_KINDS = [
+  "plan",
+  "stack",
+  "orbit",
+  "frame",
+  "network",
+  "wave",
+  "hex",
+  "compass",
+  "spiral",
+  "ripple",
+] as const;
 
 type GridSize = { width: number; height: number; cell: number };
-
-type Marker = { left: number; top: number; delay: number; duration: number };
 
 type BuildKind = (typeof BUILD_KINDS)[number];
 
@@ -27,6 +32,9 @@ type BuildSite = {
   left: number;
   top: number;
   kind: BuildKind;
+  size: number;
+  rotation: number;
+  opacity: number;
   /** Negative phase offset, so sites sit at different points of the build. */
   delay: number;
   duration: number;
@@ -36,13 +44,9 @@ type GridScene = {
   cell: number;
   columns: number;
   rows: number;
-  pulses: Marker[];
-  /** Tiny blueprints being built inside a 2x2 block of cells each. */
+  animationHeight: number;
+  /** Unique blueprints zigzag through the top section's outer margins. */
   buildings: BuildSite[];
-  /** Dots riding the line that sweeps down the page, one per column. */
-  downSweep: Marker[];
-  /** Dots riding the line that sweeps across the page, one per row. */
-  rightSweep: Marker[];
 };
 
 function cellSize(width: number): number {
@@ -51,7 +55,7 @@ function cellSize(width: number): number {
   return CELL_MOBILE;
 }
 
-/** Deterministic PRNG, so the ambient markers keep their spots on re-render. */
+/** Seeded PRNG keeps a randomized scene stable between renders. */
 function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {
@@ -64,92 +68,74 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * Spreads a handful of animated details over the grid: intersection pulses in
- * one vertical strip each so they never bunch in a corner, a few construction
- * sites, and the dots the scan sweeps light up in sequence.
+ * Places unique blueprints across the hero, alternating between both edges
+ * and the center with randomized spacing for a loose zigzag.
  */
-function buildScene({ width, height, cell }: GridSize): GridScene {
-  const random = seededRandom(0x9e3d1c);
+function buildScene({ width, height, cell }: GridSize, seed: number): GridScene {
+  const random = seededRandom(seed ^ width ^ height);
   const columns = Math.max(2, Math.floor(width / cell));
   const rows = Math.max(2, Math.floor(height / cell));
-  const dense = cell >= CELL_DESKTOP;
-  const pulseCount = dense ? 12 : cell >= CELL_TABLET ? 8 : 5;
-
-  const pulses: Marker[] = [];
-  for (let index = 0; index < pulseCount; index++) {
-    const stripStart = Math.floor((index * columns) / pulseCount);
-    const stripEnd = Math.max(
-      stripStart + 1,
-      Math.floor(((index + 1) * columns) / pulseCount),
-    );
-    const column = stripStart + Math.floor(random() * (stripEnd - stripStart));
-    const row = 1 + Math.floor(random() * Math.max(rows - 1, 1));
-
-    pulses.push({
-      left: column * cell,
-      top: row * cell,
-      // Negative delays drop each pulse into the middle of its own cycle, so
-      // the page never starts out with everything firing at once.
-      delay: -Math.round(random() * 8000),
-      duration: 6000 + Math.round(random() * 3000),
-    });
+  const animationHeight = height * 0.68;
+  const buildCount = Math.min(
+    BUILD_KINDS.length,
+    Math.max(3, Math.floor(animationHeight / 85)),
+  );
+  const leftFirst = random() < 0.5;
+  const lanes = leftFirst
+    ? [0.12, 0.88, 0.5, 0.88, 0.12, 0.5]
+    : [0.88, 0.12, 0.5, 0.12, 0.88, 0.5];
+  const availableKinds = [...BUILD_KINDS];
+  for (let index = availableKinds.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [availableKinds[index], availableKinds[swapIndex]] = [
+      availableKinds[swapIndex],
+      availableKinds[index],
+    ];
   }
 
-  // One site per vertical strip keeps the builds spread across the page
-  // instead of clumping wherever the random walk happens to land.
-  const buildCount = dense ? 10 : cell >= CELL_TABLET ? 7 : 4;
   const buildings: BuildSite[] = [];
+  const topMargin = Math.min(cell * 1.5, animationHeight * 0.12);
+  const rowSpace = Math.max(1, animationHeight - topMargin * 2) / buildCount;
   for (let index = 0; index < buildCount; index++) {
-    const stripStart = Math.floor((index * columns) / buildCount);
-    const stripEnd = Math.max(
-      stripStart + 1,
-      Math.floor(((index + 1) * columns) / buildCount),
+    const side = lanes[index % lanes.length];
+    const size = Math.min(
+      cell * (0.9 + random() * 0.45),
+      animationHeight / (buildCount * 1.35),
     );
-    const column = stripStart + Math.floor(random() * (stripEnd - stripStart));
-    const row = 2 + Math.floor(random() * Math.max(rows - 4, 1));
+    const horizontalJitter = (random() - 0.5) * 0.08;
+    const edge = size / 2 + cell * 0.35;
+    const left = Math.min(
+      Math.max(width * (side + horizontalJitter), edge),
+      width - edge,
+    );
+    const top =
+      topMargin + (index + 0.5 + (random() - 0.5) * 0.6) * rowSpace;
     const duration = BUILD_DURATION + Math.round(random() * 1800);
 
     buildings.push({
-      left: column * cell,
-      top: row * cell,
-      kind: BUILD_KINDS[Math.floor(random() * BUILD_KINDS.length)],
+      left,
+      top,
+      kind: availableKinds[index],
+      size,
+      rotation: Math.round((random() - 0.5) * 28),
+      opacity: side > 0.35 && side < 0.65 ? 0.32 : 0.68,
       delay: -Math.round(random() * duration),
       duration,
     });
   }
 
-  const downSweep: Marker[] = Array.from({ length: columns }, (_, column) => ({
-    left: column * cell,
-    top: 0,
-    delay: Math.round((column / columns) * SCAN_DOWN_MS),
-    duration: SCAN_DOWN_MS,
-  }));
-
-  const rightSweep: Marker[] = Array.from({ length: rows }, (_, row) => ({
-    left: 0,
-    top: row * cell,
-    delay: Math.round((row / rows) * SCAN_RIGHT_MS),
-    duration: SCAN_RIGHT_MS,
-  }));
-
   return {
     cell,
     columns,
     rows,
-    pulses,
+    animationHeight,
     buildings,
-    downSweep,
-    rightSweep,
   };
 }
 
 type BuildBlueprintProps = { site: BuildSite };
 
-/**
- * One construction site drawn as a 100x100 blueprint. Every variant follows
- * the same rhythm: trace the structure, fill it in, hold, then fade, with the
- * child offsets keeping a single site's pieces in order.
- */
+/** One unique animated motif drawn in a 100x100 blueprint viewport. */
 function BuildBlueprint({ site }: BuildBlueprintProps) {
   const timing = (offset = 0): CSSProperties => ({
     animationDuration: `${site.duration}ms`,
@@ -227,89 +213,245 @@ function BuildBlueprint({ site }: BuildBlueprintProps) {
     );
   }
 
-  if (site.kind === "skyline") {
-    const bars = [
-      { x: 18, height: 24 },
-      { x: 34, height: 42 },
-      { x: 50, height: 30 },
-      { x: 66, height: 52 },
-    ];
-
+  if (site.kind === "orbit") {
     return (
       <svg viewBox="0 0 100 100">
         <path
           pathLength={100}
           className="animated-grid-build-line"
-          d="M14 86 H86"
+          d="M50 18 A32 32 0 1 1 49.9 18"
           style={timing()}
         />
-        {bars.map((bar, index) => (
-          <rect
-            key={bar.x}
-            className="animated-grid-build-bar"
-            x={bar.x}
-            y={86 - bar.height}
-            width="9"
-            height={bar.height}
-            style={timing(index * 240)}
+        <ellipse
+          pathLength={100}
+          className="animated-grid-build-line animated-grid-build-line-late"
+          cx="50"
+          cy="50"
+          rx="32"
+          ry="15"
+          transform="rotate(-35 50 50)"
+          style={timing(280)}
+        />
+        <circle
+          className="animated-grid-build-flash"
+          cx="50"
+          cy="50"
+          r="2.5"
+          style={timing(600)}
+        />
+        <circle
+          className="animated-grid-build-orbit-satellite"
+          cx="50"
+          cy="18"
+          r="2.4"
+          style={timing()}
+        />
+      </svg>
+    );
+  }
+
+  if (site.kind === "network") {
+    return (
+      <svg viewBox="0 0 100 100">
+        <path
+          pathLength={100}
+          className="animated-grid-build-line"
+          d="M18 72 L36 34 L62 64 L82 24 M36 34 L76 82"
+          style={timing()}
+        />
+        {[
+          [18, 72],
+          [36, 34],
+          [62, 64],
+          [82, 24],
+          [76, 82],
+        ].map(([cx, cy], index) => (
+          <circle
+            key={`${cx}-${cy}`}
+            className="animated-grid-build-flash"
+            cx={cx}
+            cy={cy}
+            r="3"
+            style={timing(index * 180)}
           />
         ))}
       </svg>
     );
   }
 
-  return (
-    <svg viewBox="0 0 100 100">
-      {["M16 16 H84", "M84 16 V84", "M84 84 H16", "M16 84 V16"].map(
-        (wall, index) => (
+  if (site.kind === "wave") {
+    return (
+      <svg viewBox="0 0 100 100">
+        {[34, 50, 66].map((y, index) => (
           <path
-            key={wall}
+            key={y}
             pathLength={100}
             className="animated-grid-build-line"
-            d={wall}
+            d={`M14 ${y} C28 ${y - 18} 38 ${y + 18} 52 ${y} S76 ${y - 18} 86 ${y}`}
             style={timing(index * 240)}
           />
-        ),
-      )}
+        ))}
+        <circle
+          className="animated-grid-build-flash"
+          cx="86"
+          cy="50"
+          r="2.4"
+          style={timing(720)}
+        />
+      </svg>
+    );
+  }
+
+  if (site.kind === "hex") {
+    return (
+      <svg viewBox="0 0 100 100">
+        <path
+          pathLength={100}
+          className="animated-grid-build-line"
+          d="M50 12 L84 31 V69 L50 88 L16 69 V31 Z"
+          style={timing()}
+        />
+        <path
+          pathLength={100}
+          className="animated-grid-build-line animated-grid-build-line-late"
+          d="M50 31 L67 40 V60 L50 69 L33 60 V40 Z"
+          style={timing(320)}
+        />
+        <circle
+          className="animated-grid-build-flash"
+          cx="50"
+          cy="50"
+          r="3"
+          style={timing(640)}
+        />
+      </svg>
+    );
+  }
+
+  if (site.kind === "compass") {
+    return (
+      <svg viewBox="0 0 100 100">
+        <circle
+          pathLength={100}
+          className="animated-grid-build-line"
+          cx="50"
+          cy="50"
+          r="34"
+          style={timing()}
+        />
+        <path
+          pathLength={100}
+          className="animated-grid-build-line animated-grid-build-line-late"
+          d="M50 18 L58 46 L82 50 L58 54 L50 82 L42 54 L18 50 L42 46 Z"
+          style={timing(280)}
+        />
+        <circle
+          className="animated-grid-build-flash"
+          cx="50"
+          cy="50"
+          r="2.6"
+          style={timing(560)}
+        />
+      </svg>
+    );
+  }
+
+  if (site.kind === "spiral") {
+    return (
+      <svg viewBox="0 0 100 100">
+        <path
+          pathLength={100}
+          className="animated-grid-build-line"
+          d="M50 50 C66 50 66 34 50 34 C28 34 28 66 50 66 C78 66 78 22 50 22 C16 22 16 78 50 78"
+          style={timing()}
+        />
+        <circle
+          className="animated-grid-build-flash"
+          cx="50"
+          cy="50"
+          r="2.8"
+          style={timing(520)}
+        />
+      </svg>
+    );
+  }
+
+  if (site.kind === "ripple") {
+    return (
+      <svg viewBox="0 0 100 100">
+        {[14, 25, 36].map((radius, index) => (
+          <circle
+            key={radius}
+            pathLength={100}
+            className={
+              index === 1
+                ? "animated-grid-build-line animated-grid-build-line-late"
+                : "animated-grid-build-line"
+            }
+            cx="50"
+            cy="50"
+            r={radius}
+            style={timing(index * 300)}
+          />
+        ))}
+        <circle
+          className="animated-grid-build-flash"
+          cx="50"
+          cy="50"
+          r="2.6"
+          style={timing(700)}
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 100 100">
       <rect
-        className="animated-grid-build-fill"
-        x="32"
-        y="32"
-        width="36"
-        height="36"
-        style={timing(720)}
+        pathLength={100}
+        className="animated-grid-build-line"
+        x="16"
+        y="16"
+        width="68"
+        height="68"
+        rx="15"
+        style={timing()}
+      />
+      <rect
+        pathLength={100}
+        className="animated-grid-build-line animated-grid-build-line-late"
+        x="34"
+        y="34"
+        width="32"
+        height="32"
+        rx="7"
+        style={timing(320)}
       />
       <circle
         className="animated-grid-build-flash"
         cx="50"
         cy="50"
-        r="2.2"
-        style={timing(720)}
+        r="2.4"
+        style={timing(640)}
       />
     </svg>
   );
 }
 
-function sweepStyle(marker: Marker): CSSProperties {
-  return {
-    left: marker.left,
-    top: marker.top,
-    animationDelay: `${marker.delay}ms`,
-    animationDuration: `${marker.duration}ms`,
-  };
-}
-
 /**
- * Fixed, decorative engineering grid for the Projects page: thin blueprint
- * lines, a slow scan that crosses the page, ambient intersection pulses and
- * tiny blueprints under construction. It ignores pointer input entirely, so
- * the showcase keeps its own scroll and the footer stays reachable.
+ * Fixed decorative grid with unique animated blueprints along the top
+ * section's outer edges. It ignores pointer input so the showcase scrolls
+ * normally.
  */
 export function AnimatedGridBackground() {
   const [grid, setGrid] = useState<GridSize | null>(null);
+  const [sceneSeed, setSceneSeed] = useState<number | null>(null);
 
   useEffect(() => {
     let frame = 0;
+    const seed = new Uint32Array(1);
+    window.crypto.getRandomValues(seed);
+    const seedFrame = requestAnimationFrame(() => setSceneSeed(seed[0]));
 
     const measure = () => {
       const next: GridSize = {
@@ -327,8 +469,8 @@ export function AnimatedGridBackground() {
       );
     };
 
-    // Resizing throttles to a frame, and only a breakpoint change rebuilds
-    // the scene, so dragging a window never re-renders markers per pixel.
+    // Resizing throttles to a frame so dragging a window does not rebuild the
+    // scene on every pixel.
     const onResize = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
@@ -345,17 +487,20 @@ export function AnimatedGridBackground() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("orientationchange", onResize);
       if (frame) cancelAnimationFrame(frame);
+      cancelAnimationFrame(seedFrame);
     };
   }, []);
 
-  const scene = useMemo(() => (grid ? buildScene(grid) : null), [grid]);
+  const scene = useMemo(
+    () => (grid && sceneSeed !== null ? buildScene(grid, sceneSeed) : null),
+    [grid, sceneSeed],
+  );
   const cell = grid?.cell ?? CELL_DESKTOP;
-  const buildSize = cell * 2;
 
   return (
     <div
       aria-hidden="true"
-      className="animated-grid pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      className="animated-grid pointer-events-none absolute inset-x-0 top-0 z-0 h-dvh overflow-hidden"
       style={{ "--grid-cell": `${cell}px` } as CSSProperties}
     >
       <div className="animated-grid-lines absolute inset-0" />
@@ -365,40 +510,17 @@ export function AnimatedGridBackground() {
 
       {scene ? (
         <>
-          <div className="animated-grid-scan animated-grid-scan-down">
-            <span className="animated-grid-scan-line animated-grid-scan-line-across" />
-            {scene.downSweep.map((marker) => (
-              <span
-                key={`sweep-down-${marker.left}`}
-                className="animated-grid-scan-dot"
-                style={sweepStyle(marker)}
-              />
-            ))}
+          <div
+            className="animated-grid-motion-zone"
+            style={{ height: scene.animationHeight }}
+          >
+            <div className="animated-grid-scan animated-grid-scan-down">
+              <span className="animated-grid-scan-line animated-grid-scan-line-horizontal" />
+            </div>
+            <div className="animated-grid-scan animated-grid-scan-right">
+              <span className="animated-grid-scan-line animated-grid-scan-line-vertical" />
+            </div>
           </div>
-
-          <div className="animated-grid-scan animated-grid-scan-right">
-            <span className="animated-grid-scan-line animated-grid-scan-line-down" />
-            {scene.rightSweep.map((marker) => (
-              <span
-                key={`sweep-right-${marker.top}`}
-                className="animated-grid-scan-dot"
-                style={sweepStyle(marker)}
-              />
-            ))}
-          </div>
-
-          {scene.pulses.map((pulse) => (
-            <span
-              key={`pulse-${pulse.left}-${pulse.top}`}
-              className="animated-grid-pulse"
-              style={{
-                left: pulse.left,
-                top: pulse.top,
-                animationDelay: `${pulse.delay}ms`,
-                animationDuration: `${pulse.duration}ms`,
-              }}
-            />
-          ))}
 
           {scene.buildings.map((site) => (
             <div
@@ -408,7 +530,9 @@ export function AnimatedGridBackground() {
                 {
                   left: site.left,
                   top: site.top,
-                  "--build-size": `${buildSize}px`,
+                  "--build-size": `${site.size}px`,
+                  "--build-rotation": `${site.rotation}deg`,
+                  "--build-opacity": site.opacity,
                 } as CSSProperties
               }
             >
