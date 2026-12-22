@@ -50,7 +50,6 @@ package-lock.json
 
 # exported Freebuff chat transcripts
 /freebuff-chat/
-/freebuff-chats/
 
 # local content and subscriber data
 /BLOG_TOPICS.md
