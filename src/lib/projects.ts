@@ -75,20 +75,6 @@ const localProjects: Project[] = [
     link: { href: "https://www.tractonbiodiversity.org/", label: "Visit live site" },
     createdAt: "2026-08-08",
   },
-  {
-    slug: "leadscout",
-    title: "LeadScout SaaS",
-    description: "A freelancing program to help find clients nearby online.",
-    category: "software",
-    categoryLabel: "SaaS",
-    image: "/images/Leadscout-app.png",
-    stacks: ["Next.js", "TailwindCSS", "TypeScript", "AI"],
-    status: "live",
-    imageHref: "https://www.leadscout.work/",
-    link: { href: "https://www.leadscout.work/", label: "Visit live site" },
-    archiveSlug: "Project-Archive-002",
-    createdAt: "2026-08-18",
-  },
 ];
 
 /** Everything the site can render from code: live entries plus planned builds. */
@@ -104,14 +90,12 @@ function normalizeCategory(value?: string): ProjectCategory {
 
 /**
  * Order the projects page opens with: the Shopify store, then Tracton
- * Community, then Leadscout. These three stay in this order; any project that
- * is not listed here (a newer build or a fresh Sanity entry) is shown ahead of
- * them.
+ * Community. These stay in this order; any project that is not listed here
+ * (a newer build or a fresh Sanity entry) is shown ahead of them.
  */
 const PINNED_PROJECT_SLUGS = [
   "shopify-store-redesign",
   "tracton-biodiversity-group",
-  "leadscout",
 ];
 
 function byNewest(a: Project, b: Project): number {
@@ -148,17 +132,13 @@ export async function getAllProjects(): Promise<Project[]> {
   );
 
   for (const project of sanityProjects) {
-    if (project.slug === "specsage") continue;
+    if (project.slug === "specsage" || project.slug === "leadscout") continue;
     const normalized: Project = {
       ...project,
       category: normalizeCategory(project.category),
     };
     if (project.slug === "tracton-biodiversity-group") {
       normalized.title = "Tracton Community";
-    }
-    if (project.slug === "leadscout") {
-      normalized.title = "LeadScout SaaS";
-      normalized.categoryLabel = "SaaS";
     }
     projectsBySlug.set(project.slug, normalized);
   }
