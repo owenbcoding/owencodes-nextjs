@@ -218,6 +218,8 @@ const otherSkills: { name: string; badge: string | null }[] = [
 export function SkillsPageContent() {
   const [activeCategory, setActiveCategory] = useState<Category>("All");
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
+  const [showSkills, setShowSkills] = useState(false);
+  const [showOtherSkills, setShowOtherSkills] = useState(false);
 
   const visibleSkills =
     activeCategory === "All"
@@ -338,8 +340,8 @@ export function SkillsPageContent() {
               </h2>
             </div>
             <p className="theme-muted max-w-sm text-sm leading-relaxed">
-              Tell me the stack and this is how your project gets set up — repo,
-              install, tests, build, deploy.
+              Pick the stack and the options, and this is how your project gets
+              set up — repo, install, tests, build, deploy.
             </p>
           </div>
 
@@ -349,7 +351,7 @@ export function SkillsPageContent() {
         </section>
 
         <section aria-labelledby="skills-heading" className="mt-12 sm:mt-16">
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="theme-accent-text font-mono text-xs uppercase tracking-[0.2em]">
                 01 / What I work with
@@ -361,14 +363,31 @@ export function SkillsPageContent() {
                 Pick a lane. Explore.
               </h2>
             </div>
-            <p className="theme-muted max-w-sm text-sm leading-relaxed">
-              Choose an area, then open a card to see where I put that skill to
-              work.
-            </p>
+            <button
+              type="button"
+              onClick={() => setShowSkills((value) => !value)}
+              aria-expanded={showSkills}
+              aria-controls="skills-grid"
+              className="theme-pill inline-flex w-fit items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400"
+            >
+              {showSkills ? "Collapse section" : "Expand section"}
+              <Icon
+                icon="lucide:chevron-down"
+                width="16"
+                height="16"
+                aria-hidden="true"
+                className={`transition-transform duration-200 ${showSkills ? "rotate-180" : ""}`}
+              />
+            </button>
           </div>
 
+          <div id="skills-grid" hidden={!showSkills}>
+          <p className="theme-muted mt-5 max-w-sm text-sm leading-relaxed">
+            Choose an area, then open a card to see where I put that skill
+            to work.
+          </p>
           <div
-            className="mt-7 flex flex-wrap gap-2"
+            className="mt-5 flex flex-wrap gap-2"
             role="group"
             aria-label="Filter skills by area"
           >
@@ -474,22 +493,45 @@ export function SkillsPageContent() {
               );
             })}
           </div>
+          </div>
         </section>
 
         <section
           aria-labelledby="other-skills-heading"
           className="mt-12 sm:mt-16"
         >
-          <p className="theme-accent-text font-mono text-xs uppercase tracking-[0.2em]">
-            02 / Beyond the core stack
-          </p>
-          <h2
-            id="other-skills-heading"
-            className="theme-heading mt-2 border-b border-white/10 pb-2 text-xl font-semibold"
-          >
-            Other Skills
-          </h2>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="theme-accent-text font-mono text-xs uppercase tracking-[0.2em]">
+                02 / Beyond the core stack
+              </p>
+              <h2
+                id="other-skills-heading"
+                className="theme-heading mt-2 border-b border-white/10 pb-2 text-xl font-semibold"
+              >
+                Other Skills
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowOtherSkills((value) => !value)}
+              aria-expanded={showOtherSkills}
+              aria-controls="other-skills-list"
+              className="theme-pill inline-flex w-fit items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400"
+            >
+              {showOtherSkills ? "Collapse section" : "Expand section"}
+              <Icon
+                icon="lucide:chevron-down"
+                width="16"
+                height="16"
+                aria-hidden="true"
+                className={`transition-transform duration-200 ${showOtherSkills ? "rotate-180" : ""}`}
+              />
+            </button>
+          </div>
           <ul
+            id="other-skills-list"
+            hidden={!showOtherSkills}
             aria-label="Other skills"
             className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1"
           >
