@@ -2,9 +2,9 @@
 
 Use this checklist before deploying the portfolio.
 
-- [ ] Confirm the site content is ready for production.
+- [x] Confirm the site content is ready for production.
 - [x] Improve the projects page based on portfolio feedback:
-  - [ ] Fix cropped project visuals and check the page across browsers and screen sizes.
+  - [x] Fix cropped project visuals and check the page across browsers and screen sizes.
   - [ ] Connect technologies to the projects where they were used, rather than emphasizing a standalone list of technologies.
   - [ ] Put delivered projects, their outcomes, and the personal passions behind them at the center of the page.
   - [ ] Review the page's overall presentation for a cohesive, intentional feel.
