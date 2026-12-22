@@ -8,8 +8,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { CV_DOWNLOAD_URL } from "@/lib/cv";
 
 const navItems = [
-  { name: "Skills", href: "/skills" },
   { name: "Projects", href: "/projects" },
+  { name: "Skills", href: "/skills" },
   { name: "Blogs", href: "/blogs" },
   { name: "Contact", href: "/contact" },
 ];
